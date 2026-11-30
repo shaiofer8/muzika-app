@@ -1063,7 +1063,7 @@ window.SONGS_BY_LANG.he = [
   { title: "תגידו לה", artist: "דודו אהרון", year: 2010, youtubeId: "J4cKxL23c-A", status: "disabled", reason: "live" },
   { title: "כסף ואלכוהול", artist: "דודו אהרון", year: 2010, youtubeId: "zMWp-Fsp02E" },
   { title: "כל יום מחדש", artist: "התקווה 6", year: 2010, youtubeId: "KVteH49Jxd8" },
-  { title: "הלילה", artist: "מרגלית צנעני", year: 2003, youtubeId: "JFSPrS8Xq8I" },
+  { title: "הלילה", artist: "מרגלית צנעני", year: 2003, youtubeId: "JFSPrS8Xq8I", status: "disabled", reason: "removed_or_private" },
   { title: "יהלומים בשמיים", artist: "משינה", year: 2010, youtubeId: "yUZrCABhye8" },
   { title: "מלך העולם", artist: "אמיר דדון", year: 2010, youtubeId: "OAH2zAc_L6k" },
   { title: "לילה לא שקט", artist: "אמיר דדון", year: 2010, status: "no_match", reason: "no_artist_title_match" },
