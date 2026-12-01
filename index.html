@@ -58,6 +58,10 @@
       </div>
 
       <div class="modal-body">
+        <div class="match-target">
+          <label class="modal-label" for="matchTargetSelect" data-i18n="matchTargetLabel">יעד למשחק</label>
+          <select class="match-select" id="matchTargetSelect"></select>
+        </div>
         <div class="score-setup" id="scoreSetup">
           <p class="modal-label" data-i18n="teamsQuestion">כמה קבוצות משחקות?</p>
           <div class="stepper">
@@ -72,6 +76,8 @@
           <div class="score-rows" id="scoreRows"></div>
           <div class="scoreboard-actions">
             <button type="button" class="link-btn" id="reconfigureBtn" data-i18n="reconfigure">שינוי מספר קבוצות</button>
+            <button type="button" class="link-btn" id="scoreUndoBtn" disabled data-i18n="undoBtn">ביטול</button>
+            <button type="button" class="link-btn" id="scoreRematchBtn" data-i18n="rematchBtn">משחק חוזר</button>
             <button type="button" class="link-btn" id="shareScoreBtn" data-i18n="shareResult">שתף תוצאה</button>
             <button type="button" class="danger-btn" id="resetScoresBtn" data-i18n="resetScores">איפוס ניקוד</button>
           </div>
@@ -137,6 +143,15 @@
     <p class="hint" data-i18n="hint">אם הניגון לא מתחיל לבד — לחצו על כפתור ההפעלה בתוך הנגן.</p>
 
     <div class="team-bar team-bar--2" id="teamBar"></div>
+
+    <div class="match-strip" id="matchStrip" hidden>
+      <div class="match-status" hidden>
+        <span class="match-status-text" id="matchStatusText" role="status" aria-live="polite"></span>
+        <span class="match-track" aria-hidden="true"><span class="match-fill" id="matchFill"></span></span>
+      </div>
+      <button type="button" class="match-btn" id="undoBtn" disabled data-i18n="undoBtn">ביטול</button>
+      <button type="button" class="match-btn match-btn--primary" id="rematchBtn" hidden data-i18n="rematchBtn">משחק חוזר</button>
+    </div>
 
     <div class="controls">
       <button class="shuffle-btn" id="primaryBtn" type="button">
