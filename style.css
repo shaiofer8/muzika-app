@@ -1668,3 +1668,103 @@ body {
   .screen-short .sleeve .video-frame,
   .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
+
+/* ===== MZ-104: match strip (target progress, undo, rematch) under the team bar ===== */
+.match-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.match-strip[hidden],
+.match-status[hidden] { display: none; }
+
+.match-status {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.match-status-text {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.match-track {
+  display: block;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--border-soft);
+  overflow: hidden;
+}
+
+.match-fill {
+  display: block;
+  block-size: 100%;
+  inline-size: 0;
+  background: var(--accent-a);
+  transition: inline-size 240ms var(--ease);
+}
+
+.match-strip--won .match-fill { background: var(--success); }
+.match-strip--won .match-status-text { color: var(--success); }
+
+.match-btn {
+  flex: 0 1 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.match-btn[hidden] { display: none; }
+.match-btn:disabled { opacity: 0.45; cursor: default; }
+.match-btn--primary { border-color: var(--accent-a); background: var(--accent-wash); }
+
+.match-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+
+.match-target .modal-label { margin: 0; }
+
+.match-select {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.match-select:focus-visible,
+.match-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#scoreUndoBtn:disabled { opacity: 0.45; }
+
+@media (max-height: 680px) {
+  .match-btn { min-block-size: 44px; }
+  .match-status-text { font-size: 0.8125rem; }
+}
