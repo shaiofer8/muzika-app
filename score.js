@@ -183,16 +183,17 @@
     fitNames();
   }
 
-  // Narrow screens: shrink each team name gradually (14px down to 10px); only then does the CSS ellipsis apply.
+  // Narrow screens: shrink a long team name gradually (from its CSS size down to 12px, never smaller); only then does the CSS ellipsis apply.
+  var MIN_NAME_PX = 12;
   function fitNames() {
     if (!bar) return;
     var names = bar.querySelectorAll(".team-chip-name");
     for (var i = 0; i < names.length; i++) {
       var el = names[i];
-      var size = 14;
-      el.style.fontSize = size + "px";
-      while (size > 10 && el.scrollWidth > el.clientWidth) {
-        size -= 0.5;
+      el.style.fontSize = "";
+      var size = parseFloat(window.getComputedStyle(el).fontSize) || 14;
+      while (size > MIN_NAME_PX && el.scrollWidth > el.clientWidth) {
+        size = Math.max(MIN_NAME_PX, size - 0.5);
         el.style.fontSize = size + "px";
       }
     }
