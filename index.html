@@ -133,8 +133,15 @@
       </div>
     </div>
 
+    <span class="round-badge" id="roundBadge" hidden></span>
+    <p class="play-notice" id="playNotice" role="status" hidden></p>
     <div class="video-frame" id="videoFrame"></div>
     <p class="hint" data-i18n="hint">אם הניגון לא מתחיל לבד — לחצו על כפתור ההפעלה בתוך הנגן.</p>
+
+    <div class="role-tip" id="roleTip" hidden>
+      <p class="role-tip-text"><span data-i18n="roleHost">📱 מנחה: רק אתם מסתכלים על הטלפון</span><br><span data-i18n="roleGuests">👂 כולם מקשיבים ומנחשים — מי מזהה ראשון מקבל נקודה</span></p>
+      <button type="button" class="role-tip-close" id="roleTipClose" data-i18n-aria="tipDismiss" aria-label="הבנתי">×</button>
+    </div>
 
     <div class="team-bar team-bar--2" id="teamBar"></div>
 
@@ -146,6 +153,7 @@
         <button class="share-btn" id="shareBtn" type="button">
           <span aria-hidden="true">📤</span> <span data-i18n="shareBtn">שתף עם חברים</span>
         </button>
+        <button class="yt-link" id="retryBtn" type="button" hidden data-i18n="retryBtn">🔄 נסו שוב</button>
         <button class="yt-link" id="hideSongBtn" type="button" hidden data-i18n="hideSong">🚫 להוציא את השיר</button>
         <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener" hidden data-i18n="ytLink">פתח ביוטיוב ↗</a>
       </div>

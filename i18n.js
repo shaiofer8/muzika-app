@@ -24,6 +24,7 @@
 
   window.I18N = {
     he: {
+      roleHost: "📱 מנחה: רק אתם מסתכלים על הטלפון", roleGuests: "👂 כולם מקשיבים ומנחשים — מי מזהה ראשון מקבל נקודה", tipDismiss: "הבנתי, סגירה", roundLabel: "סיבוב", songUnavailableSkip: "מדלגים: השיר הזה לא זמין", playbackFailed: "השיר לא מתנגן. נסו שוב, או לחצו \"הבא\" לשיר אחר", retryBtn: "🔄 נסו שוב",
       hideSong: "🚫 להוציא את השיר", howtoNext: "הבא", howtoSkip: "דלג", decadeLabel: "עשור", decadeAll: "הכול",
       howtoTitle: "משחק מסיבה לשתי קבוצות", howto1Title: "מתחלקים לשתי קבוצות", howto2Title: "המנחה מנגן שיר, ורק המנחה רואה את המסך", howto3Title: "הקבוצה שמזהה ראשונה מקבלת נקודה", howto1: "בוחרים מנחה שמחזיק את הטלפון. כל השאר מתחלקים לקבוצות ומנחשים.", howto2: "לוחצים \"הבא\" והשיר מתחיל. שם השיר מופיע מיד על המסך, אז אסור להציץ! מי שמזהה ראשון – צועק.", howto3: "המנחה מוסיף נקודה ב\"ניקוד\" ולוחץ \"הבא\". טיפ: חברו לרמקול כדי שכולם ישמעו טוב.", howtoOk: "יאללה, משחקים!",
       title: "מי מזהה את השיר?", docTitle: "זיהוי שירים אקראי",
@@ -48,6 +49,7 @@
       noscript: "הדף הזה זקוק ל-JavaScript כדי לבחור ולנגן שירים. אנא הפעילו JavaScript בדפדפן.",
     },
     en: {
+      roleHost: "📱 Host: only you look at the phone", roleGuests: "👂 Everyone else listens and guesses — first to name it scores", tipDismiss: "Got it, dismiss", roundLabel: "Round", songUnavailableSkip: "This song isn't available — skipping", playbackFailed: "Playback failed. Retry, or tap Next for another song", retryBtn: "🔄 Retry",
       hideSong: "🚫 Remove this song", howtoNext: "Next", howtoSkip: "Skip", decadeLabel: "Decade", decadeAll: "All",
       howtoTitle: "A party game for two teams", howto1Title: "Split into two teams", howto2Title: "The host plays a song and is the only one looking at the screen", howto3Title: "The first team to name it gets a point", howto1: "One of you is the host and holds the phone. Everyone else splits into teams and guesses.", howto2: "Tap \"Next\" and a song starts. Its title pops up right away, so no peeking! Whoever knows it first shouts it out.", howto3: "The host gives the point in \"Score\", then taps \"Next\". Tip: connect a speaker so everyone can hear.", howtoOk: "Let's play!",
       title: "Who Knows That Song?", docTitle: "Random Song Guesser",
@@ -72,6 +74,7 @@
       noscript: "This page needs JavaScript to pick and play songs. Please enable JavaScript in your browser.",
     },
     es: {
+      roleHost: "📱 Anfitrión: solo tú miras el teléfono", roleGuests: "👂 Los demás escuchan y adivinan: quien acierte primero suma un punto", tipDismiss: "Entendido, cerrar", roundLabel: "Ronda", songUnavailableSkip: "Esta canción no está disponible: saltando", playbackFailed: "La reproducción falló. Reintenta o pulsa Siguiente para otra canción", retryBtn: "🔄 Reintentar",
       hideSong: "🚫 Quitar esta canción", howtoNext: "Siguiente", howtoSkip: "Saltar", decadeLabel: "Década", decadeAll: "Todas", howtoTitle: "Juego de fiesta para dos equipos", howto1Title: "Divídanse en dos equipos", howto2Title: "El presentador pone una canción y solo él mira la pantalla", howto3Title: "El primer equipo que la adivine gana un punto", howto1: "Una persona hace de presentador y tiene el móvil. Los demás se dividen en equipos y adivinan.", howto2: "Toca «Siguiente» y empieza una canción. El título aparece al instante: ¡prohibido mirar! Quien la reconozca primero, que lo grite.", howto3: "El presentador suma el punto en «Puntuación» y toca «Siguiente». Consejo: conecta un altavoz para que todos oigan bien.", howtoOk: "¡A jugar!",
       challengeBanner: "Un reto de un amigo: ¿puedes ganarnos?", resetConfirm: "¿Reiniciar todas las puntuaciones?",
       title: "¿Quién Adivina la Canción?", docTitle: "Adivina la Canción",
@@ -94,6 +97,7 @@
       noscript: "Esta página necesita JavaScript para elegir y reproducir canciones. Por favor, activa JavaScript en tu navegador.",
     },
     ar: {
+      roleHost: "📱 المضيف: أنت فقط تنظر إلى الهاتف", roleGuests: "👂 الجميع يستمعون ويخمّنون — من يعرف أولًا يحصل على نقطة", tipDismiss: "فهمت، إغلاق", roundLabel: "الجولة", songUnavailableSkip: "هذه الأغنية غير متاحة — يتم التخطي", playbackFailed: "فشل التشغيل. أعد المحاولة أو اضغط التالي لأغنية أخرى", retryBtn: "🔄 إعادة المحاولة",
       hideSong: "🚫 إزالة هذه الأغنية", howtoNext: "التالي", howtoSkip: "تخطي", decadeLabel: "العقد", decadeAll: "الكل", howtoTitle: "لعبة حفلات لفريقين", howto1Title: "انقسموا إلى فريقين", howto2Title: "المقدّم يشغّل أغنية وهو وحده ينظر إلى الشاشة", howto3Title: "أول فريق يعرف الأغنية يحصل على نقطة", howto1: "أحدكم يكون المقدّم ويمسك الهاتف، والباقون ينقسمون إلى فرق ويخمّنون.", howto2: "يضغط المقدّم «التالي» فتبدأ أغنية ويظهر اسمها فورًا، فلا تختلسوا النظر! أول من يعرفها يصيح باسمها.", howto3: "يضيف المقدّم النقطة في «النقاط» ثم يضغط «التالي». نصيحة: وصّلوا الهاتف بسمّاعة ليسمع الجميع جيدًا.", howtoOk: "يلا نلعب!",
       challengeBanner: "تحدٍّ من صديق — هل يمكنك التغلب علينا؟", resetConfirm: "هل تريد تصفير جميع النقاط؟",
       title: "من يعرف الأغنية؟", docTitle: "تخمين الأغنية العشوائية",
@@ -116,6 +120,7 @@
       noscript: "تحتاج هذه الصفحة إلى JavaScript لاختيار الأغاني وتشغيلها. يرجى تفعيل JavaScript في متصفحك.",
     },
     ru: {
+      roleHost: "📱 Ведущий: только вы смотрите в телефон", roleGuests: "👂 Остальные слушают и угадывают — кто первым узнал, получает очко", tipDismiss: "Понятно, закрыть", roundLabel: "Раунд", songUnavailableSkip: "Эта песня недоступна — пропускаем", playbackFailed: "Не удалось воспроизвести. Повторите или нажмите «Далее» для другой песни", retryBtn: "🔄 Повторить",
       hideSong: "🚫 Убрать эту песню", howtoNext: "Далее", howtoSkip: "Пропустить", decadeLabel: "Десятилетие", decadeAll: "Все", howtoTitle: "Игра для вечеринки на две команды", howto1Title: "Разделитесь на две команды", howto2Title: "Ведущий включает песню, и только он смотрит на экран", howto3Title: "Первая команда, угадавшая песню, получает очко", howto1: "Один из вас — ведущий, телефон у него. Остальные делятся на команды и угадывают.", howto2: "Нажмите «Далее» — и зазвучит песня. Название появится сразу, так что не подглядывайте! Кто первым узнает песню, тот выкрикивает название.", howto3: "Ведущий добавляет очко в разделе «Счёт» и нажимает «Далее». Совет: подключите колонку, чтобы всем было хорошо слышно.", howtoOk: "Играем!",
       challengeBanner: "Вызов от друга — сможешь нас обыграть?", resetConfirm: "Сбросить все очки?",
       title: "Кто угадает песню?", docTitle: "Угадай песню",
@@ -138,6 +143,7 @@
       noscript: "Для выбора и воспроизведения песен этой странице нужен JavaScript. Пожалуйста, включите JavaScript в браузере.",
     },
     fr: {
+      roleHost: "📱 Animateur : seul vous regardez le téléphone", roleGuests: "👂 Les autres écoutent et devinent — le premier à trouver marque un point", tipDismiss: "Compris, fermer", roundLabel: "Manche", songUnavailableSkip: "Cette chanson n'est pas disponible — on passe", playbackFailed: "Lecture impossible. Réessayez ou appuyez sur Suivant pour une autre chanson", retryBtn: "🔄 Réessayer",
       hideSong: "🚫 Retirer cette chanson", howtoNext: "Suivant", howtoSkip: "Passer", decadeLabel: "Décennie", decadeAll: "Toutes", howtoTitle: "Un jeu de soirée en deux équipes", howto1Title: "Formez deux équipes", howto2Title: "L’animateur lance une chanson et lui seul regarde l’écran", howto3Title: "La première équipe qui trouve gagne un point", howto1: "L’un de vous est l’animateur et tient le téléphone. Les autres forment des équipes et devinent.", howto2: "Appuyez sur « Suivant » et une chanson démarre. Le titre s’affiche tout de suite : interdit de regarder ! Le premier qui la reconnaît crie le titre.", howto3: "L’animateur ajoute le point dans « Score », puis appuie sur « Suivant ». Astuce : branchez une enceinte pour que tout le monde entende bien.", howtoOk: "On joue !",
       challengeBanner: "Un défi lancé par un ami — peux-tu nous battre ?", resetConfirm: "Réinitialiser tous les scores ?",
       title: "Qui reconnaît la chanson ?", docTitle: "Deviner la chanson",
@@ -160,6 +166,7 @@
       noscript: "Cette page a besoin de JavaScript pour choisir et lire les chansons. Veuillez activer JavaScript dans votre navigateur.",
     },
     pt: {
+      roleHost: "📱 Anfitrião: só você olha o celular", roleGuests: "👂 Todos os outros ouvem e adivinham — quem acertar primeiro ganha um ponto", tipDismiss: "Entendi, fechar", roundLabel: "Rodada", songUnavailableSkip: "Esta música não está disponível — pulando", playbackFailed: "A reprodução falhou. Tente de novo ou toque em Próxima para outra música", retryBtn: "🔄 Tentar de novo",
       hideSong: "🚫 Remover esta música", howtoNext: "Próximo", howtoSkip: "Pular", decadeLabel: "Década", decadeAll: "Todas", howtoTitle: "Jogo de festa para duas equipes", howto1Title: "Dividam-se em duas equipes", howto2Title: "O apresentador toca uma música e só ele olha a tela", howto3Title: "A primeira equipe que acertar ganha um ponto", howto1: "Uma pessoa é o apresentador e fica com o celular. O resto se divide em equipes e tenta adivinhar.", howto2: "Toque em 'Próxima' e a música começa. O nome aparece na hora, então nada de espiar! Quem reconhecer primeiro, grita.", howto3: "O apresentador marca o ponto em 'Pontuação' e toca em 'Próxima'. Dica: conecte uma caixa de som para todo mundo ouvir bem.", howtoOk: "Bora jogar!",
       challengeBanner: "Um desafio de um amigo — consegue nos vencer?", resetConfirm: "Zerar todas as pontuações?",
       title: "Quem Reconhece a Música?", docTitle: "Adivinhar a Música",
@@ -182,6 +189,7 @@
       noscript: "Esta página precisa de JavaScript para escolher e tocar músicas. Ative o JavaScript no seu navegador.",
     },
     de: {
+      roleHost: "📱 Gastgeber: Nur du schaust aufs Handy", roleGuests: "👂 Alle anderen hören zu und raten — wer zuerst richtig liegt, bekommt einen Punkt", tipDismiss: "Verstanden, schließen", roundLabel: "Runde", songUnavailableSkip: "Dieser Song ist nicht verfügbar — wird übersprungen", playbackFailed: "Wiedergabe fehlgeschlagen. Erneut versuchen oder auf Weiter für einen anderen Song tippen", retryBtn: "🔄 Erneut versuchen",
       hideSong: "🚫 Diesen Song entfernen", howtoNext: "Weiter", howtoSkip: "Überspringen", decadeLabel: "Jahrzehnt", decadeAll: "Alle", howtoTitle: "Ein Partyspiel für zwei Teams", howto1Title: "Teilt euch in zwei Teams auf", howto2Title: "Einer spielt den Song ab und nur er schaut aufs Handy", howto3Title: "Das Team, das den Song zuerst erkennt, bekommt einen Punkt", howto1: "Eine Person leitet das Spiel und hält das Handy. Alle anderen bilden Teams und raten.", howto2: "Tippe auf „Weiter“ und ein Song startet. Der Titel erscheint sofort – also nicht spicken! Wer den Song zuerst erkennt, ruft laut den Titel.", howto3: "Vergib unter „Punkte“ den Punkt und tippe dann auf „Weiter“. Tipp: Mit einer Box hören alle besser.", howtoOk: "Los geht’s!",
       challengeBanner: "Eine Herausforderung von einem Freund — kannst du uns schlagen?", resetConfirm: "Alle Punktestände zurücksetzen?",
       title: "Wer kennt den Song?", docTitle: "Song erraten",
@@ -204,6 +212,7 @@
       noscript: "Diese Seite benötigt JavaScript, um Songs auszuwählen und abzuspielen. Bitte aktiviere JavaScript in deinem Browser.",
     },
     it: {
+      roleHost: "📱 Conduttore: solo tu guardi il telefono", roleGuests: "👂 Tutti gli altri ascoltano e indovinano — chi indovina per primo segna un punto", tipDismiss: "Capito, chiudi", roundLabel: "Round", songUnavailableSkip: "Questa canzone non è disponibile — la salto", playbackFailed: "Riproduzione non riuscita. Riprova o tocca Avanti per un'altra canzone", retryBtn: "🔄 Riprova",
       hideSong: "🚫 Togli questa canzone", howtoNext: "Avanti", howtoSkip: "Salta", decadeLabel: "Decennio", decadeAll: "Tutti", howtoTitle: "Un gioco per feste a due squadre", howto1Title: "Dividetevi in due squadre", howto2Title: "Il conduttore fa partire una canzone e solo lui guarda lo schermo", howto3Title: "La prima squadra che la indovina prende un punto", howto1: "Uno di voi fa il conduttore e tiene il telefono. Gli altri si dividono in squadre e indovinano.", howto2: "Tocca «Avanti» e parte una canzone. Il titolo compare subito, quindi niente sbirciate! Chi la riconosce per primo grida il titolo.", howto3: "Il conduttore aggiunge il punto in «Punteggio» e tocca «Avanti». Consiglio: collega il telefono a una cassa, così tutti sentono bene.", howtoOk: "Si gioca!",
       challengeBanner: "Una sfida da un amico — riesci a batterci?", resetConfirm: "Azzerare tutti i punteggi?",
       title: "Chi Riconosce la Canzone?", docTitle: "Indovina la Canzone",
@@ -226,6 +235,7 @@
       noscript: "Questa pagina richiede JavaScript per scegliere e riprodurre le canzoni. Attiva JavaScript nel tuo browser.",
     },
     tr: {
+      roleHost: "📱 Sunucu: telefona yalnızca siz bakıyorsunuz", roleGuests: "👂 Diğer herkes dinler ve tahmin eder — ilk bilen puanı alır", tipDismiss: "Anladım, kapat", roundLabel: "Tur", songUnavailableSkip: "Bu şarkı kullanılamıyor — atlanıyor", playbackFailed: "Oynatma başarısız. Tekrar deneyin veya başka bir şarkı için Sonraki'ye dokunun", retryBtn: "🔄 Tekrar dene",
       hideSong: "🚫 Bu şarkıyı çıkar", howtoNext: "Sonraki", howtoSkip: "Atla", decadeLabel: "On yıl", decadeAll: "Tümü", howtoTitle: "İki takımlı bir parti oyunu", howto1Title: "İki takıma ayrılın", howto2Title: "Sunucu şarkıyı çalar, ekrana sadece o bakar", howto3Title: "Şarkıyı ilk bilen takım puanı alır", howto1: "Biriniz sunucu olur ve telefonu tutar. Diğerleri takımlara ayrılıp tahmin eder.", howto2: "'Sonraki'ye dokun, şarkı başlasın. Şarkının adı hemen çıkar, kimse gizlice bakmasın! İlk bilen adını bağırsın.", howto3: "Sunucu puanı 'Skor'dan ekler ve 'Sonraki'ye dokunur. İpucu: Herkes iyi duysun diye telefonu bir hoparlöre bağla.", howtoOk: "Hadi oynayalım!",
       challengeBanner: "Bir arkadaşından meydan okuma — bizi yenebilir misin?", resetConfirm: "Tüm puanlar sıfırlansın mı?",
       title: "Şarkıyı Kim Bilecek?", docTitle: "Rastgele Şarkı Tahmini",
@@ -248,6 +258,7 @@
       noscript: "Bu sayfanın şarkı seçip çalabilmesi için JavaScript gerekir. Lütfen tarayıcınızda JavaScript'i etkinleştirin.",
     },
     zh: {
+      roleHost: "📱 主持人：只有你看手机", roleGuests: "👂 其他人只听歌并抢答 — 最先猜对的得一分", tipDismiss: "知道了，关闭", roundLabel: "第几轮", songUnavailableSkip: "这首歌无法播放 — 正在跳过", playbackFailed: "播放失败。请重试，或点“下一首”换一首歌", retryBtn: "🔄 重试",
       hideSong: "🚫 移除这首歌", howtoNext: "下一步", howtoSkip: "跳过", decadeLabel: "年代", decadeAll: "全部", howtoTitle: "两队对战的猜歌派对", howto1Title: "分成两队", howto2Title: "主持人放歌，只有主持人看屏幕", howto3Title: "最先猜出歌名的队伍得一分", howto1: "选一个人当主持人，负责拿手机。其他人分成几个小组来猜歌。", howto2: "点“下一首”，歌曲开始播放。歌名会马上出现在屏幕上，其他人可不许偷看哦！谁先听出来，谁就大声喊出来。", howto3: "主持人在“计分”里给猜对的小组加一分，再点“下一首”。小提示：连上音箱，大家听得更清楚。", howtoOk: "开始游戏",
       challengeBanner: "来自朋友的挑战——你能赢过我们吗？", resetConfirm: "重置所有得分？",
       title: "谁知道这首歌？", docTitle: "随机猜歌",
@@ -270,6 +281,7 @@
       noscript: "此页面需要JavaScript才能选择和播放歌曲。请在浏览器中启用JavaScript。",
     },
     hi: {
+      roleHost: "📱 होस्ट: सिर्फ़ आप फ़ोन देखें", roleGuests: "👂 बाकी सब सुनें और अंदाज़ा लगाएँ — जो सबसे पहले पहचाने उसे अंक मिलता है", tipDismiss: "समझ गया, बंद करें", roundLabel: "राउंड", songUnavailableSkip: "यह गाना उपलब्ध नहीं है — छोड़ रहे हैं", playbackFailed: "प्लेबैक विफल रहा। फिर कोशिश करें या दूसरे गाने के लिए अगला दबाएँ", retryBtn: "🔄 फिर कोशिश करें",
       hideSong: "🚫 यह गाना हटाएँ", howtoNext: "अगला", howtoSkip: "छोड़ें", decadeLabel: "दशक", decadeAll: "सभी", howtoTitle: "दो टीमों का पार्टी गेम", howto1Title: "दो टीमों में बँट जाइए", howto2Title: "होस्ट गाना चलाता है और सिर्फ़ वही स्क्रीन देखता है", howto3Title: "जो टीम पहले पहचाने, उसे एक पॉइंट", howto1: "आप में से एक होस्ट बनेगा और फ़ोन अपने पास रखेगा। बाकी सब टीमों में बँटकर गाना पहचानेंगे।", howto2: "होस्ट 'अगला' पर टैप करेगा और गाना बजेगा। गाने का नाम तुरंत स्क्रीन पर आ जाता है, इसलिए बाकी सब – झाँकना मना है! जो पहले पहचानेगा, वह ज़ोर से बोल देगा।", howto3: "होस्ट 'स्कोर' में सही टीम को पॉइंट देगा और फिर 'अगला' पर टैप करेगा। टिप: स्पीकर जोड़ लें, ताकि सबको अच्छे से सुनाई दे।", howtoOk: "चलो खेलें!",
       challengeBanner: "एक दोस्त की चुनौती — क्या तुम हमें हरा सकते हो?", resetConfirm: "सभी स्कोर रीसेट करें?",
       title: "गाना कौन पहचानेगा?", docTitle: "गाना पहचानो",
@@ -292,6 +304,7 @@
       noscript: "गाने चुनने और चलाने के लिए इस पेज को JavaScript चाहिए। कृपया अपने ब्राउज़र में JavaScript सक्षम करें।",
     },
     ja: {
+      roleHost: "📱 司会：スマホを見るのはあなただけ", roleGuests: "👂 みんなは聴いて当てるだけ — 先に当てたチームに1点", tipDismiss: "わかりました、閉じる", roundLabel: "ラウンド", songUnavailableSkip: "この曲は再生できません — スキップします", playbackFailed: "再生に失敗しました。もう一度試すか、「次へ」で別の曲へ", retryBtn: "🔄 再試行",
       hideSong: "🚫 この曲を外す", howtoNext: "次へ", howtoSkip: "スキップ", decadeLabel: "年代", decadeAll: "すべて", howtoTitle: "2チーム対抗のパーティーゲーム", howto1Title: "2チームに分かれよう", howto2Title: "司会が曲を流し、画面を見るのは司会だけ", howto3Title: "先に曲名を当てたチームに1ポイント", howto1: "1人が司会になって、スマホを持ちます。ほかの人はチームに分かれて曲を当てます。", howto2: "「次へ」をタップすると曲が流れます。曲名がすぐ画面に出るので、ほかの人はのぞき見禁止です！最初にわかった人が声に出して答えます。", howto3: "司会が「スコア」で当てたチームに1ポイント入れて、「次へ」をタップします。おすすめ：スピーカーにつなぐと、みんなによく聞こえます。", howtoOk: "さっそく遊ぶ",
       challengeBanner: "友達からの挑戦状！私たちに勝てるかな？", resetConfirm: "すべてのスコアをリセットしますか？",
       title: "この曲、誰がわかる？", docTitle: "ランダム曲当てクイズ",
@@ -314,6 +327,7 @@
       noscript: "このページで曲を選んで再生するにはJavaScriptが必要です。ブラウザでJavaScriptを有効にしてください。",
     },
     ko: {
+      roleHost: "📱 진행자: 휴대폰은 진행자만 봅니다", roleGuests: "👂 나머지는 듣고 맞히기만 — 먼저 맞힌 팀이 1점", tipDismiss: "알겠어요, 닫기", roundLabel: "라운드", songUnavailableSkip: "이 노래는 재생할 수 없어요 — 건너뜁니다", playbackFailed: "재생에 실패했어요. 다시 시도하거나 '다음'을 눌러 다른 노래로 가세요", retryBtn: "🔄 다시 시도",
       hideSong: "🚫 이 노래 빼기", howtoNext: "다음", howtoSkip: "건너뛰기", decadeLabel: "연대", decadeAll: "전체", howtoTitle: "두 팀이 겨루는 파티 게임", howto1Title: "두 팀으로 나눠요", howto2Title: "진행자가 노래를 틀고, 화면은 진행자만 봐요", howto3Title: "먼저 맞힌 팀이 1점", howto1: "한 명이 진행자가 되어 휴대폰을 들어요. 나머지는 팀을 나눠 노래를 맞혀요.", howto2: "'다음'을 누르면 노래가 나와요. 제목이 바로 화면에 뜨니까 다른 사람은 훔쳐보기 금지예요! 가장 먼저 알아챈 사람이 외쳐요.", howto3: "진행자가 '점수'에서 맞힌 팀에 1점을 주고 '다음'을 눌러요. 팁: 스피커에 연결하면 모두 더 잘 들려요.", howtoOk: "게임 시작!",
       challengeBanner: "친구가 보낸 도전장 — 우리를 이길 수 있겠어?", resetConfirm: "모든 점수를 초기화할까요?",
       title: "이 노래 누가 맞출까?", docTitle: "랜덤 노래 맞히기",
@@ -336,6 +350,7 @@
       noscript: "이 페이지에서 노래를 선택하고 재생하려면 JavaScript가 필요합니다. 브라우저에서 JavaScript를 활성화해주세요.",
     },
     vi: {
+      roleHost: "📱 Người dẫn: chỉ bạn nhìn điện thoại", roleGuests: "👂 Mọi người chỉ nghe và đoán — ai đoán đúng trước được một điểm", tipDismiss: "Đã hiểu, đóng", roundLabel: "Vòng", songUnavailableSkip: "Bài này không khả dụng — đang bỏ qua", playbackFailed: "Phát nhạc thất bại. Thử lại hoặc nhấn Tiếp theo để chọn bài khác", retryBtn: "🔄 Thử lại",
       hideSong: "🚫 Bỏ bài này", howtoNext: "Tiếp", howtoSkip: "Bỏ qua", decadeLabel: "Thập niên", decadeAll: "Tất cả", howtoTitle: "Trò chơi tiệc cho hai đội", howto1Title: "Chia thành hai đội", howto2Title: "Quản trò bật bài hát, chỉ quản trò nhìn màn hình", howto3Title: "Đội đoán ra trước được một điểm", howto1: "Một người làm quản trò và cầm điện thoại. Những người còn lại chia đội và đoán bài hát.", howto2: "Nhấn 'Tiếp theo' để phát bài hát. Tên bài hiện ngay trên màn hình, nên những người khác không được nhìn trộm đâu nhé! Ai nhận ra trước thì hô to lên.", howto3: "Quản trò cộng điểm cho đội đoán đúng trong 'Điểm số' rồi nhấn 'Tiếp theo'. Mẹo: kết nối loa để mọi người nghe rõ hơn.", howtoOk: "Chơi ngay!",
       challengeBanner: "Thử thách từ một người bạn — bạn có thể thắng chúng tôi không?", resetConfirm: "Đặt lại tất cả điểm số?",
       title: "Ai Đoán Được Bài Hát?", docTitle: "Đoán Bài Hát Ngẫu Nhiên",
