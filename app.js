@@ -82,17 +82,22 @@
   // ---------------------------------------------------------------------
   // ניגון בפועל דרך ה-Provider + preload לשיר הבא הצפוי.
   // ---------------------------------------------------------------------
+  // MZ-106: provider "playing" signals are gated in analytics (once per song
+  // selection; resume/buffer/stale repeats are ignored there).
   window.addEventListener("muzika:playing", function () {
-    track("song_started", { language: window.MuzikaLang && window.MuzikaLang.get() });
+    if (window.MuzikaAnalytics) window.MuzikaAnalytics.providerPlaying();
   });
 
   function playSong(song) {
     current = song;
     rememberPlayed(song);
+    if (window.MuzikaAnalytics) window.MuzikaAnalytics.songSelected(songKey(song));
     if (provider) provider.play(song);
     els.ytLink.href = "https://www.youtube.com/results?search_query=" +
       encodeURIComponent(song.artist + " " + song.title);
     showRevealed(song);
+    // This game shows the answer automatically (no reveal step), so never "reveal".
+    if (window.MuzikaAnalytics) window.MuzikaAnalytics.answerDisplayed({ supportsReveal: false });
     updatePrimaryButton();
     preloadNext();
   }
@@ -305,7 +310,8 @@
   // אוטומטית לשיר הבא בלי שהמשתמש יצטרך ללחוץ כלום.
   window.addEventListener("muzika:videoUnavailable", function () {
     if (!current) return;
-    track("video_unavailable", { youtubeId: current.youtubeId || "" });
+    if (window.MuzikaAnalytics) window.MuzikaAnalytics.songFailed();
+    track("video_unavailable");
     pickAndPlay();
   });
 
