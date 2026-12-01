@@ -1668,3 +1668,22 @@ body {
   .screen-short .sleeve .video-frame,
   .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
+
+/* MZ-103: playback status + retry (readable size, >=44px touch target) */
+.play-status {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.play-status[hidden],
+.retry-btn[hidden] { display: none; }
+.play-status[data-state="unavailable"],
+.play-status[data-state="offline"] { border-color: var(--accent-c); }
+.retry-btn { min-block-size: 44px; inline-size: 100%; }
