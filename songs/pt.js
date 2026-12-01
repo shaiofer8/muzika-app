@@ -195,7 +195,7 @@ window.SONGS_BY_LANG.pt = [
   { title: "Ovelha Negra", artist: "Rita Lee", year: 1975, youtubeId: "XyveLQfO9XA", status: "disabled", reason: "live" },
   { title: "Alô Alô Marciano", artist: "Rita Lee", year: 1982, youtubeId: "s91HWqNdzYo" },
   { title: "Chega Mais", artist: "Renato Russo & Cássia Eller", year: 2001, status: "no_match", reason: "no_artist_title_match" },
-  { title: "Pelo Amor de Deus", artist: "Cássia Eller", year: 1994 },
+  { title: "Pelo Amor de Deus", artist: "Cássia Eller", year: 1994, status: "no_match", reason: "no_artist_title_match" },
   { title: "Malandragem", artist: "Cássia Eller", year: 1990, youtubeId: "kjR_jfCHLQc" },
   { title: "Palavras ao Vento", artist: "Cássia Eller", year: 1994, youtubeId: "cRoqDFKb17A" },
 
@@ -224,7 +224,7 @@ window.SONGS_BY_LANG.pt = [
   { title: "Sampa", artist: "Caetano Veloso", year: 1978, youtubeId: "Nmxp4XQnBpw" },
   { title: "Azul da Cor do Mar", artist: "Tim Maia", year: 1970, youtubeId: "A9kTV-wpiWk" },
   { title: "Carcará", artist: "Maria Bethânia", year: 1965, youtubeId: "gMU85K2Iz1M" },
-  { title: "Ponteio", artist: "Edu Lobo e Marília Medalha", year: 1967 },
+  { title: "Ponteio", artist: "Edu Lobo e Marília Medalha", year: 1967, status: "no_match", reason: "no_artist_title_match" },
   { title: "Me Chama", artist: "Lobão e Os Ronaldos", year: 1984, youtubeId: "m9C86bPIwGg" },
   { title: "Maracatu Atômico", artist: "Chico Science & Nação Zumbi", year: 1996, youtubeId: "sU69vV4gkUw" },
   { title: "Os Alquimistas Estão Chegando", artist: "Jorge Ben Jor", year: 1974, youtubeId: "0y1kGcMi_l8" },
@@ -273,7 +273,7 @@ window.SONGS_BY_LANG.pt = [
   { title: "Você Não Soube Me Amar", artist: "Blitz", year: 1982, youtubeId: "3oFOZ2dbY10" },
   { title: "A Noite do Meu Bem", artist: "Dolores Duran", year: 1959, youtubeId: "UXih2FjKOUk" },
   { title: "Rua Augusta", artist: "Ronnie Cord", year: 1963, youtubeId: "Ap0xFGn6MFc" },
-  { title: "Canto de Ossanha", artist: "Baden Powell e Vinicius de Moraes", year: 1966 },
+  { title: "Canto de Ossanha", artist: "Baden Powell e Vinicius de Moraes", year: 1966, status: "no_match", reason: "no_artist_title_match" },
 
   // --- Portugal — fado, rock e pop (adições) ---
   { title: "Grândola, Vila Morena", artist: "Zeca Afonso", year: 1971, youtubeId: "gaLWqy4e7ls" },
@@ -303,7 +303,7 @@ window.SONGS_BY_LANG.pt = [
   // --- Nordeste — Zé Ramalho, Elba Ramalho, Geraldo Azevedo, Gonzaguinha ---
   { title: "Vila do Sossego", artist: "Zé Ramalho", year: 1978, youtubeId: "gkjmPp70DhI" },
   { title: "Chão de Giz", artist: "Zé Ramalho", year: 1978, youtubeId: "nL_QNpNOssI" },
-  { title: "Bicho de Sete Cabeças", artist: "Zé Ramalho", year: 1978 },
+  { title: "Bicho de Sete Cabeças", artist: "Zé Ramalho", year: 1978, status: "no_match", reason: "no_artist_title_match" },
   { title: "Admirável Gado Novo", artist: "Zé Ramalho", year: 1979, youtubeId: "t_sUkOXO4zU" },
   { title: "Frevo Mulher", artist: "Zé Ramalho", year: 1979, youtubeId: "fnF5tXBuynI", status: "disabled", reason: "live" },
   { title: "Banho de Cheiro", artist: "Elba Ramalho", year: 1983, youtubeId: "FnzGnzqu7aQ" },
