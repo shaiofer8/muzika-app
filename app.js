@@ -29,8 +29,21 @@
     primaryLabel: document.getElementById("primaryLabel"),
     ytLink: document.getElementById("ytLink"),
     hideSongBtn: document.getElementById("hideSongBtn"),
-    newBtn: document.getElementById("newBtn")
+    newBtn: document.getElementById("newBtn"),
+    roundBadge: document.getElementById("roundBadge"),
+    playNotice: document.getElementById("playNotice"),
+    retryBtn: document.getElementById("retryBtn"),
+    roleTip: document.getElementById("roleTip"),
+    roleTipClose: document.getElementById("roleTipClose")
   };
+
+  var round = 0;           // מספר הסיבובים שהתחילו בביקור הנוכחי (לא נשמר)
+  var songsLoaded = false; // המאגר נטען (גם אם ריק)
+  var awaitingStart = false; // ביקור ראשון: הסיבוב הראשון מתחיל רק בלחיצה על "משחקים"
+  var failStreak = 0;      // כשלי ניגון רצופים (מאפס באירוע playing אמיתי)
+  var MAX_AUTO_SKIPS = 3;
+  var TIP_KEY = "muzika-roletip-v1";
+  var tipEligible = false; // טיפ הסבר מוצג רק למי שראה את מסך "איך משחקים" בביקור הזה
 
   if (provider && els.frame) provider.mount(els.frame);
 
@@ -54,6 +67,18 @@
   // ---------------------------------------------------------------------
   // שלושת מצבי התצוגה: האזנה (לפני חשיפה) / חשיפה / הודעת שגיאה-ריק.
   // ---------------------------------------------------------------------
+  function refreshRound() {
+    if (!els.roundBadge) return;
+    els.roundBadge.hidden = round < 1;
+    els.roundBadge.textContent = t("roundLabel") + " " + round;
+  }
+
+  function setNotice(key) {
+    if (!els.playNotice) return;
+    els.playNotice.hidden = !key;
+    els.playNotice.textContent = key ? t(key) : "";
+  }
+
   function showRevealed(song) {
     els.title.textContent = song.title;
     els.artist.textContent = song.artist;
@@ -83,11 +108,19 @@
   // ניגון בפועל דרך ה-Provider + preload לשיר הבא הצפוי.
   // ---------------------------------------------------------------------
   window.addEventListener("muzika:playing", function () {
+    failStreak = 0; // רק אירוע playing אמיתי מהספק מאפס — בלי להניח ניגון אוטומטי
+    setNotice(null);
+    if (els.retryBtn) els.retryBtn.hidden = true;
     track("song_started", { language: window.MuzikaLang && window.MuzikaLang.get() });
   });
 
   function playSong(song) {
     current = song;
+    round++;
+    refreshRound();
+    setNotice(null);
+    if (els.retryBtn) els.retryBtn.hidden = true;
+    showTipOnce();
     rememberPlayed(song);
     if (provider) provider.play(song);
     els.ytLink.href = "https://www.youtube.com/results?search_query=" +
@@ -279,18 +312,39 @@
     var KEY = "muzika-howto-v2"; // unchanged: players who saw the old how-to are not shown it again
     var seen = false;
     try { seen = !!localStorage.getItem(KEY); } catch (e) {}
-    if (seen) return;
+    if (seen) return; // משתמש חוזר: בלי onboarding, השיר הראשון מתחיל מיד עם טעינת המאגר
     howto.hidden = false;
+    awaitingStart = true;
+    tipEligible = true;
     track("onboarding_shown");
     play.addEventListener("click", function () {
       howto.hidden = true;
+      awaitingStart = false;
       try { localStorage.setItem(KEY, "1"); } catch (e) {}
       track("onboarding_play");
       // Inside the tap, so the browser lets the video start with sound.
       pendingNext = null;
-      pickAndPlay();
+      if (songsLoaded) pickAndPlay(); // אחרת setSongs יתחיל את הסיבוב ברגע שהמאגר מגיע
     });
   })();
+
+  // טיפ הקשרי (מנחה/מנחים) — נסגר ונזכר; לא חוסם משחק.
+  function tipDismissed() {
+    try { return !!localStorage.getItem(TIP_KEY); } catch (e) { return false; }
+  }
+  function showTipOnce() {
+    if (!els.roleTip || !tipEligible || tipDismissedNow) return;
+    if (tipDismissed()) return;
+    els.roleTip.hidden = false;
+  }
+  var tipDismissedNow = false;
+  if (els.roleTipClose) {
+    els.roleTipClose.addEventListener("click", function () {
+      tipDismissedNow = true;
+      if (els.roleTip) els.roleTip.hidden = true;
+      try { localStorage.setItem(TIP_KEY, "1"); } catch (e) {}
+    });
+  }
 
   if (els.newBtn) {
     els.newBtn.addEventListener("click", function () {
@@ -306,8 +360,28 @@
   window.addEventListener("muzika:videoUnavailable", function () {
     if (!current) return;
     track("video_unavailable", { youtubeId: current.youtubeId || "" });
-    pickAndPlay();
+    failStreak++;
+    if (failStreak <= MAX_AUTO_SKIPS) {
+      pickAndPlay();
+      setNotice("songUnavailableSkip"); // אחרי pickAndPlay, שמנקה הודעות
+      return;
+    }
+    // כמה כשלים ברצף (למשל אין רשת): עוצרים את הדילוג האוטומטי ומציגים חלופה ברורה.
+    if (provider) provider.stop();
+    els.title.textContent = current.title;
+    els.artist.textContent = current.artist;
+    setNotice("playbackFailed");
+    if (els.retryBtn) els.retryBtn.hidden = false;
   });
+
+  if (els.retryBtn) {
+    els.retryBtn.addEventListener("click", function () {
+      if (!current || !provider) return;
+      els.retryBtn.hidden = true;
+      setNotice(null);
+      provider.play(current);
+    });
+  }
 
   // ---------------------------------------------------------------------
   // API ל-lang.js: קריאה עם מאגר שירים חדש (טעינה ראשונה או החלפת שפה).
@@ -317,6 +391,7 @@
       return s && typeof s.title === "string" && s.title.trim() &&
         typeof s.artist === "string" && s.artist.trim();
     }) : [];
+    songsLoaded = true;
     if (engine) engine.reset(); // מאגר חדש (למשל שפה אחרת) = היסטוריית המנוע לא רלוונטית יותר
     updateDecadeOptions();
     current = null;
@@ -325,7 +400,9 @@
       gameStarted = true;
       track("game_session_started");
     }
+    refreshRound();
     if (opts && opts.silent) return; // lang.js יזום showError בעצמו
+    if (awaitingStart) return; // ביקור ראשון: לא מנגנים לפני לחיצה מכוונת (אין ניגון מאחורי המסך)
     pickAndPlay();
   }
 

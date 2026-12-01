@@ -1668,3 +1668,12 @@ body {
   .screen-short .sleeve .video-frame,
   .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
+
+/* MZ-101: first-game activation — round badge, notices, dismissible role tip */
+.round-badge { display: inline-block; margin: 0 auto 6px; padding: 2px 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 700; background: rgba(255,255,255,0.12); }
+.round-badge[hidden], .play-notice[hidden], .role-tip[hidden] { display: none; }
+.play-notice { margin: 4px 0; padding: 8px 12px; border-radius: 10px; font-size: 0.95rem; text-align: center; background: rgba(255,170,0,0.18); overflow-wrap: anywhere; }
+.role-tip { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: rgba(124,58,237,0.22); max-width: 100%; box-sizing: border-box; }
+.role-tip-text { flex: 1; margin: 0; font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.role-tip-close { flex: none; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 1.4rem; cursor: pointer; }
+#retryBtn { min-height: 44px; }
