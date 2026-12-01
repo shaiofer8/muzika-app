@@ -1668,3 +1668,58 @@ body {
   .screen-short .sleeve .video-frame,
   .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
+
+/* Share fallback panel (manual copy + deliberate WhatsApp open) */
+.share-fallback {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+  max-inline-size: 420px;
+  margin-inline: auto;
+  padding: 12px;
+  border: 1px solid var(--accent-a);
+  border-radius: 14px;
+  text-align: start;
+}
+
+.share-fallback[hidden] {
+  display: none;
+}
+
+.share-fallback-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.share-fallback-text {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-a);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  resize: none;
+  unicode-bidi: plaintext;
+}
+
+.share-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.share-fallback-actions .link-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.share-status {
+  min-block-size: 1.2em;
+  margin: 0;
+  font-size: 0.9375rem;
+  text-align: center;
+}

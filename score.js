@@ -274,25 +274,64 @@
     });
   }
 
-  function shareScore() {
-    var lines = state.names.map(function (name, i) { return name + ": " + state.scores[i]; });
-    var link = window.MuzikaChallenge ? window.MuzikaChallenge.makeLink() : window.location.href;
-    var message = t("shareText") + "\n" + lines.join("\n") + "\n" + link;
-    var track = function (name, params) { if (window.MuzikaAnalytics) window.MuzikaAnalytics.track(name, params); };
-    track("share_clicked", { source: "score" });
-    if (navigator.share) {
-      buildScoreCard(link).then(function (blob) {
-        var file = blob && typeof File === "function" ? new File([blob], "muzika-score.png", { type: "image/png" }) : null;
-        var payload = { text: message };
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) payload.files = [file];
-        return navigator.share(payload);
-      }).then(function () { track("share_completed", { method: "native", source: "score" }); }, function () {});
-      return;
-    }
-    // No native share sheet: open WhatsApp with the result and challenge link ready to send.
-    window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener");
-    track("share_completed", { method: "whatsapp", source: "score" });
+  var scoreBusy = false;
+  var scoreFallbackText = "";
+
+  // Last-resort manual panel (never auto-opens WhatsApp): the user copies, or taps WhatsApp deliberately.
+  function showScoreFallback(text) {
+    scoreFallbackText = text;
+    var panel = document.getElementById("scoreShareFallback");
+    var field = document.getElementById("scoreShareFallbackText");
+    if (field) field.value = text;
+    if (panel) panel.hidden = false;
+    if (field && field.focus) { try { field.focus(); field.select(); } catch (e) { /* ignore */ } }
   }
+
+  function shareScore() {
+    if (scoreBusy) return; // repeated taps must not double count
+    var core = window.MuzikaShareCore;
+    if (!core) return;
+    scoreBusy = true;
+    var panel = document.getElementById("scoreShareFallback");
+    if (panel) panel.hidden = true;
+    var lines = state.names.map(function (name, i) { return name + ": " + state.scores[i]; });
+    var link = window.MuzikaChallenge ? window.MuzikaChallenge.makeLink() : core.WEB_URL;
+    // Names and scores travel only in the message body the user sends, never in the URL.
+    var message = t("shareChallengeText") + "\n" + lines.join("\n") + "\n" + link;
+    var sharePromise;
+    var canNative = typeof navigator.share === "function";
+    var cardPromise = canNative ? buildScoreCard(link).catch(function () { return null; }) : Promise.resolve(null);
+    sharePromise = cardPromise.then(function (blob) {
+      var files = [];
+      if (blob && typeof File === "function") {
+        try { files = [new File([blob], "muzika-score.png", { type: "image/png" })]; } catch (e) { files = []; }
+      }
+      return core.run({ source: "score", text: message, files: files, showFallback: showScoreFallback });
+    }).then(function (outcome) {
+      var status = document.getElementById("scoreShareStatus");
+      if (status) status.textContent = outcome === "copied" ? t("shareCopied") : "";
+      return outcome;
+    });
+    sharePromise.then(function () { scoreBusy = false; }, function () { scoreBusy = false; });
+    return sharePromise;
+  }
+
+  (function () {
+    var wa = document.getElementById("scoreShareFallbackWa");
+    var cp = document.getElementById("scoreShareFallbackCopy");
+    var tr = function (n, p) { if (window.MuzikaAnalytics) window.MuzikaAnalytics.track(n, p); };
+    if (wa) wa.addEventListener("click", function () {
+      tr("share_fallback_opened", { source: "score", method: "whatsapp" });
+      window.open(window.MuzikaShareCore.whatsappUrl(scoreFallbackText), "_blank", "noopener");
+    });
+    if (cp) cp.addEventListener("click", function () {
+      var clip = navigator.clipboard;
+      var field = document.getElementById("scoreShareFallbackText");
+      if (clip && clip.writeText) {
+        Promise.resolve(clip.writeText(scoreFallbackText)).then(function () { tr("share_copied", { source: "score", via: "manual_panel" }); cp.textContent = t("shareCopied"); }, function () { if (field) field.select(); });
+      } else if (field) field.select();
+    });
+  })();
 
   function showSetupStep() {
     els.setup.hidden = false;
@@ -376,6 +415,7 @@
   // לגעת בשמות שהוקלדו ידנית או באיפוס הניקוד.
   // ---------------------------------------------------------------------
   window.MuzikaScore = {
+    share: shareScore,
     open: function () { openModal(); },
     refresh: function () {
       for (var i = 0; i < state.names.length; i++) {
