@@ -75,6 +75,15 @@
             <button type="button" class="link-btn" id="shareScoreBtn" data-i18n="shareResult">שתף תוצאה</button>
             <button type="button" class="danger-btn" id="resetScoresBtn" data-i18n="resetScores">איפוס ניקוד</button>
           </div>
+          <p class="share-status" id="scoreShareStatus" role="status" aria-live="polite"></p>
+          <div class="share-fallback" id="scoreShareFallback" hidden>
+            <label class="share-fallback-label" for="scoreShareFallbackText" data-i18n="shareManual">העתיקו ושלחו:</label>
+            <textarea class="share-fallback-text" id="scoreShareFallbackText" rows="4" readonly></textarea>
+            <div class="share-fallback-actions">
+              <button type="button" class="link-btn" id="scoreShareFallbackCopy" data-i18n="shareCopyBtn">העתקה</button>
+              <button type="button" class="link-btn" id="scoreShareFallbackWa">WhatsApp</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -148,6 +157,14 @@
         </button>
         <button class="yt-link" id="hideSongBtn" type="button" hidden data-i18n="hideSong">🚫 להוציא את השיר</button>
         <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener" hidden data-i18n="ytLink">פתח ביוטיוב ↗</a>
+      </div>
+      <div class="share-fallback" id="shareFallback" hidden>
+        <label class="share-fallback-label" for="shareFallbackText" data-i18n="shareManual">העתיקו ושלחו:</label>
+        <textarea class="share-fallback-text" id="shareFallbackText" rows="4" readonly></textarea>
+        <div class="share-fallback-actions">
+          <button type="button" class="link-btn" id="shareFallbackCopy" data-i18n="shareCopyBtn">העתקה</button>
+          <button type="button" class="link-btn" id="shareFallbackWa">WhatsApp</button>
+        </div>
       </div>
     </div>
   </main>
