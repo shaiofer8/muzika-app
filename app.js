@@ -29,8 +29,43 @@
     primaryLabel: document.getElementById("primaryLabel"),
     ytLink: document.getElementById("ytLink"),
     hideSongBtn: document.getElementById("hideSongBtn"),
-    newBtn: document.getElementById("newBtn")
+    newBtn: document.getElementById("newBtn"),
+    status: document.getElementById("playStatus"),
+    retryBtn: document.getElementById("retryBtn")
   };
+
+  // ---------------------------------------------------------------------
+  // מצבי ניגון מפורשים (MZ-103): idle / loading / playing / retry / offline /
+  // unavailable / empty. כל מעבר מעדכן את ה-DOM סינכרונית (בלי טיימרים), ולכן
+  // ה-UI מגיב מיידית. השיר הנוכחי (כותרת/אמן) נשאר מוצג בכל המצבים.
+  // ---------------------------------------------------------------------
+  var MAX_SAME_SONG_ATTEMPTS = 2; // ניסיון ראשון + ניסיון אוטומטי אחד לאותו שיר
+  var MAX_AUTO_SKIPS = 3;         // דילוגים אוטומטיים רצופים לפני שעוצרים ומציגים "לא זמין"
+  var playState = "idle";
+  var activeRound = 0;    // סיבוב ה-provider שאירועיו רלוונטיים; כל השאר מתעלמים
+  var attempts = 0;       // ניסיונות ניגון לשיר הנוכחי
+  var failedInStreak = []; // שירים שנכשלו ברצף הדילוגים הנוכחי — לא נבחרים שוב
+  var autoSkips = 0;      // דילוגים אוטומטיים רצופים (מתאפס כשמתחיל ניגון אמיתי)
+
+  var STATE_TEXT = {
+    loading: "statusLoading", retry: "statusRetry", offline: "statusOffline",
+    unavailable: "statusUnavailable"
+  };
+
+  function setPlayState(state) {
+    playState = state;
+    if (document.body && document.body.setAttribute) document.body.setAttribute("data-play-state", state);
+    var key = STATE_TEXT[state];
+    if (els.status) {
+      els.status.hidden = !key;
+      els.status.textContent = key ? t(key) : "";
+      els.status.setAttribute("data-state", state);
+    }
+    if (els.retryBtn) {
+      var showRetry = state === "retry" || state === "offline" || state === "unavailable";
+      els.retryBtn.hidden = !showRetry || !current;
+    }
+  }
 
   if (provider && els.frame) provider.mount(els.frame);
 
@@ -82,20 +117,93 @@
   // ---------------------------------------------------------------------
   // ניגון בפועל דרך ה-Provider + preload לשיר הבא הצפוי.
   // ---------------------------------------------------------------------
-  window.addEventListener("muzika:playing", function () {
+  // אירוע שלא שייך לסיבוב הפעיל (דילוג/החלפת שפה בינתיים) — מתעלמים ממנו.
+  function isActive(evt) {
+    return !!current && !!activeRound && !!evt && !!evt.detail && evt.detail.round === activeRound;
+  }
+
+  window.addEventListener("muzika:playing", function (evt) {
+    if (!isActive(evt) || playState === "playing") return;
+    autoSkips = 0;
+    failedInStreak = [];
+    setPlayState("playing");
     track("song_started", { language: window.MuzikaLang && window.MuzikaLang.get() });
   });
 
-  function playSong(song) {
+  function isOffline() {
+    return typeof navigator !== "undefined" && navigator.onLine === false;
+  }
+
+  // opts.retry: ניסיון חוזר לאותו שיר (בלי rememberPlayed נוסף ובלי איפוס מונה דילוגים).
+  function playSong(song, opts) {
+    var retry = !!(opts && opts.retry);
     current = song;
-    rememberPlayed(song);
-    if (provider) provider.play(song);
+    attempts = retry ? attempts + 1 : 1;
+    if (!retry) rememberPlayed(song);
     els.ytLink.href = "https://www.youtube.com/results?search_query=" +
       encodeURIComponent(song.artist + " " + song.title);
-    showRevealed(song);
+    showRevealed(song); // המארח רואה את השיר גם כשהאודיו עדיין ממתין
     updatePrimaryButton();
-    preloadNext();
+    if (isOffline()) {
+      // ה-shell נטען מה-cache, אבל ניגון דורש חיבור — אין טעם להרים iframe.
+      if (provider) provider.stop();
+      activeRound = 0;
+      setPlayState("offline");
+    } else {
+      activeRound = provider ? (provider.play(song) || 0) : 0;
+      setPlayState("loading");
+    }
+    if (!retry) preloadNext();
   }
+
+  function retryCurrent() {
+    if (!current || !provider) return;
+    track("playback_retry", { state: playState });
+    attempts = 0;
+    autoSkips = 0;
+    failedInStreak = [];
+    playSong(current, { retry: true });
+  }
+  if (els.retryBtn) els.retryBtn.addEventListener("click", retryCurrent);
+
+  // חזרת חיבור: מנסים שוב את השיר המוצג פעם אחת (לא לולאה).
+  window.addEventListener("online", function () {
+    if (playState === "offline" && current) retryCurrent();
+  });
+  window.addEventListener("offline", function () {
+    if (current && (playState === "loading" || playState === "retry")) {
+      activeRound = 0;
+      if (provider) provider.stop();
+      setPlayState("offline");
+    }
+  });
+
+  // שיר לא ניתן לניגון: קופצים לשיר אחר זכאי (לא הנוכחי) עד MAX_AUTO_SKIPS פעמים,
+  // ואז עוצרים במצב "לא זמין" עם כפתור ידני — לעולם לא לולאה אינסופית.
+  function autoSkip() {
+    if (autoSkips >= MAX_AUTO_SKIPS) { giveUp(); return; }
+    autoSkips++;
+    pendingNext = null;
+    failedInStreak.push(current);
+    if (!pickAndPlay({ exclude: failedInStreak, auto: true })) giveUp();
+  }
+
+  function giveUp() {
+    activeRound = 0;
+    if (provider) provider.stop();
+    setPlayState("unavailable");
+  }
+
+  window.addEventListener("muzika:playbackStalled", function (evt) {
+    if (!isActive(evt) || playState !== "loading") return;
+    track("playback_stalled", { reason: evt.detail.reason, attempt: attempts });
+    if (evt.detail.reason === "no-load" && attempts < MAX_SAME_SONG_ATTEMPTS) {
+      playSong(current, { retry: true }); // רשת חלשה: ניסיון אוטומטי אחד
+      return;
+    }
+    // autoplay חסום או שאין אירוע התחלה: נדרשת לחיצה (מחווה) — מציגים "לחצו לניגון".
+    setPlayState("retry");
+  });
 
   // מציץ לשיר הבא הצפוי בלי לקבוע אותו סופית (commit קורה רק כשבאמת
   // עוברים אליו, ב-pickAndPlay) — כדי ש-provider.preload() יספיק לחמם
@@ -108,7 +216,9 @@
   function clearDisplay(opts) {
     current = null;
     pendingNext = null;
+    activeRound = 0;
     if (provider) provider.stop();
+    setPlayState("empty");
     var newEmpty = opts && opts.newEmpty;
     showMessage(newEmpty ? "newNoSongs" : "noSongs", newEmpty ? "newNoSongsHint" : "tryRefresh");
     updatePrimaryButton();
@@ -212,18 +322,23 @@
     return fresh.length >= RECENT_MIN_POOL ? fresh : pool;
   }
 
-  function pickAndPlay() {
+  // opts.exclude: שיר שאסור לבחור (למשל זה שנכשל). מחזיר true אם התחיל ניגון.
+  function pickAndPlay(opts) {
     var pool = activePool();
+    var exclude = opts && opts.exclude;
+    if (exclude) pool = pool.filter(function (s) { return exclude.indexOf(s) === -1; });
+    if (exclude && !pool.length) return false; // אין חלופה — הקורא מציג "לא זמין"
+    if (!(opts && opts.auto)) { autoSkips = 0; failedInStreak = []; }
 
     // פחות מ-2 שירים בטווח בזמן שמצב "חדשים" דלוק שובר את מנגנון "לא לחזור
     // מיידית על השיר הקודם" — מוצגת הודעה ברורה במקום מסך ריק/תקיעה.
     if (newMode && pool.length < 2) {
       clearDisplay({ newEmpty: true });
-      return;
+      return false;
     }
     if (!pool.length) {
       clearDisplay();
-      return;
+      return false;
     }
 
     var next = (pendingNext && pool.indexOf(pendingNext) !== -1) ?
@@ -231,6 +346,7 @@
       (engine ? engine.pick(pool) : pool[Math.floor((window.MuzikaRandom ? window.MuzikaRandom() : Math.random()) * pool.length)]);
     if (engine) engine.commit(next);
     playSong(next);
+    return true;
   }
 
   // ---------------------------------------------------------------------
@@ -303,10 +419,10 @@
 
   // זיהוי שגיאת YouTube "סרטון לא זמין להטמעה" (קוד 150/101/100) — קפיצה
   // אוטומטית לשיר הבא בלי שהמשתמש יצטרך ללחוץ כלום.
-  window.addEventListener("muzika:videoUnavailable", function () {
-    if (!current) return;
+  window.addEventListener("muzika:videoUnavailable", function (evt) {
+    if (!isActive(evt)) return;
     track("video_unavailable", { youtubeId: current.youtubeId || "" });
-    pickAndPlay();
+    autoSkip();
   });
 
   // ---------------------------------------------------------------------
@@ -317,6 +433,8 @@
       return s && typeof s.title === "string" && s.title.trim() &&
         typeof s.artist === "string" && s.artist.trim();
     }) : [];
+    activeRound = 0;
+    if (provider) provider.stop(); // מבטל כל אירוע/טיימר מהסיבוב הקודם (שפה קודמת)
     if (engine) engine.reset(); // מאגר חדש (למשל שפה אחרת) = היסטוריית המנוע לא רלוונטית יותר
     updateDecadeOptions();
     current = null;
@@ -332,6 +450,7 @@
   window.MuzikaApp = {
     init: function (newSongs) { setSongs(newSongs); },
     reload: function (newSongs) { setSongs(newSongs); },
-    showError: function () { clearDisplay(); }
+    showError: function () { clearDisplay(); },
+    getPlayState: function () { return playState; }
   };
 })();
