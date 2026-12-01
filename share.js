@@ -36,12 +36,12 @@
     var url = window.location.href;
     var text = t("shareText");
 
-    track("share_clicked");
+    track("share_clicked", { source: "main" });
 
     // Open WhatsApp directly, with a message that includes the store download link.
     var downloadUrl = "https://play.google.com/store/apps/details?id=com.muzikaparty.app";
     var msg = "מכיר את המשחק הזה במסיבות? מנגנים שיר ומנחשים את השם והאמן. חינם, בלי הרשמה: " + downloadUrl;
-    track("share_completed", { method: "whatsapp" });
+    track("share_completed", { method: "whatsapp", source: "main", result: "handoff" });
     window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
     return;
 

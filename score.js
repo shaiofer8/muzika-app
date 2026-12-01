@@ -286,12 +286,12 @@
         var payload = { text: message };
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) payload.files = [file];
         return navigator.share(payload);
-      }).then(function () { track("share_completed", { method: "native", source: "score" }); }, function () {});
+      }).then(function () { track("share_completed", { method: "native", source: "score", result: "completed" }); }, function () {});
       return;
     }
     // No native share sheet: open WhatsApp with the result and challenge link ready to send.
     window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener");
-    track("share_completed", { method: "whatsapp", source: "score" });
+    track("share_completed", { method: "whatsapp", source: "score", result: "handoff" });
   }
 
   function showSetupStep() {
@@ -362,6 +362,8 @@
 
   els.resetBtn.addEventListener("click", function () {
     if (!window.confirm(t("resetConfirm"))) return;
+    var hadPoints = state.scores.some(function (v) { return v > 0; });
+    if (hadPoints && window.MuzikaAnalytics) window.MuzikaAnalytics.track("match_completed", { teams: state.teamCount, trigger: "reset" });
     for (var i = 0; i < state.scores.length; i++) state.scores[i] = 0;
     saveState();
     renderScoreboard();
