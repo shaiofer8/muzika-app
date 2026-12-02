@@ -58,6 +58,10 @@
       </div>
 
       <div class="modal-body">
+        <div class="match-target">
+          <label class="modal-label" for="matchTargetSelect" data-i18n="matchTargetLabel">יעד למשחק</label>
+          <select class="match-select" id="matchTargetSelect"></select>
+        </div>
         <div class="score-setup" id="scoreSetup">
           <p class="modal-label" data-i18n="teamsQuestion">כמה קבוצות משחקות?</p>
           <div class="stepper">
@@ -72,8 +76,19 @@
           <div class="score-rows" id="scoreRows"></div>
           <div class="scoreboard-actions">
             <button type="button" class="link-btn" id="reconfigureBtn" data-i18n="reconfigure">שינוי מספר קבוצות</button>
+            <button type="button" class="link-btn" id="scoreUndoBtn" disabled data-i18n="undoBtn">ביטול</button>
+            <button type="button" class="link-btn" id="scoreRematchBtn" data-i18n="rematchBtn">משחק חוזר</button>
             <button type="button" class="link-btn" id="shareScoreBtn" data-i18n="shareResult">שתף תוצאה</button>
             <button type="button" class="danger-btn" id="resetScoresBtn" data-i18n="resetScores">איפוס ניקוד</button>
+          </div>
+          <p class="share-status" id="scoreShareStatus" role="status" aria-live="polite"></p>
+          <div class="share-fallback" id="scoreShareFallback" hidden>
+            <label class="share-fallback-label" for="scoreShareFallbackText" data-i18n="shareManual">העתיקו ושלחו:</label>
+            <textarea class="share-fallback-text" id="scoreShareFallbackText" rows="4" readonly></textarea>
+            <div class="share-fallback-actions">
+              <button type="button" class="link-btn" id="scoreShareFallbackCopy" data-i18n="shareCopyBtn">העתקה</button>
+              <button type="button" class="link-btn" id="scoreShareFallbackWa">WhatsApp</button>
+            </div>
           </div>
         </div>
       </div>
@@ -133,10 +148,27 @@
       </div>
     </div>
 
+    <span class="round-badge" id="roundBadge" hidden></span>
     <div class="video-frame" id="videoFrame"></div>
+    <div class="play-status" id="playStatus" role="status" aria-live="polite" hidden></div>
+    <button class="shuffle-btn retry-btn" id="retryBtn" type="button" hidden data-i18n="retryBtn">נסו לנגן שוב</button>
     <p class="hint" data-i18n="hint">אם הניגון לא מתחיל לבד — לחצו על כפתור ההפעלה בתוך הנגן.</p>
 
+    <div class="role-tip" id="roleTip" hidden>
+      <p class="role-tip-text"><span data-i18n="roleHost">📱 מנחה: רק אתם מסתכלים על הטלפון</span><br><span data-i18n="roleGuests">👂 כולם מקשיבים ומנחשים — מי מזהה ראשון מקבל נקודה</span></p>
+      <button type="button" class="role-tip-close" id="roleTipClose" data-i18n-aria="tipDismiss" aria-label="הבנתי">×</button>
+    </div>
+
     <div class="team-bar team-bar--2" id="teamBar"></div>
+
+    <div class="match-strip" id="matchStrip" hidden>
+      <div class="match-status" hidden>
+        <span class="match-status-text" id="matchStatusText" role="status" aria-live="polite"></span>
+        <span class="match-track" aria-hidden="true"><span class="match-fill" id="matchFill"></span></span>
+      </div>
+      <button type="button" class="match-btn" id="undoBtn" disabled data-i18n="undoBtn">ביטול</button>
+      <button type="button" class="match-btn match-btn--primary" id="rematchBtn" hidden data-i18n="rematchBtn">משחק חוזר</button>
+    </div>
 
     <div class="controls">
       <button class="shuffle-btn" id="primaryBtn" type="button">
@@ -148,6 +180,14 @@
         </button>
         <button class="yt-link" id="hideSongBtn" type="button" hidden data-i18n="hideSong">🚫 להוציא את השיר</button>
         <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener" hidden data-i18n="ytLink">פתח ביוטיוב ↗</a>
+      </div>
+      <div class="share-fallback" id="shareFallback" hidden>
+        <label class="share-fallback-label" for="shareFallbackText" data-i18n="shareManual">העתיקו ושלחו:</label>
+        <textarea class="share-fallback-text" id="shareFallbackText" rows="4" readonly></textarea>
+        <div class="share-fallback-actions">
+          <button type="button" class="link-btn" id="shareFallbackCopy" data-i18n="shareCopyBtn">העתקה</button>
+          <button type="button" class="link-btn" id="shareFallbackWa">WhatsApp</button>
+        </div>
       </div>
     </div>
   </main>

@@ -1668,3 +1668,186 @@ body {
   .screen-short .sleeve .video-frame,
   .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
+
+
+/* Share fallback panel (manual copy + deliberate WhatsApp open) */
+.share-fallback {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+  max-inline-size: 420px;
+  margin-inline: auto;
+  padding: 12px;
+  border: 1px solid var(--accent-a);
+  border-radius: 14px;
+  text-align: start;
+}
+
+.share-fallback[hidden] {
+  display: none;
+}
+
+.share-fallback-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.share-fallback-text {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-a);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  resize: none;
+  unicode-bidi: plaintext;
+}
+
+.share-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.share-fallback-actions .link-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.share-status {
+  min-block-size: 1.2em;
+  margin: 0;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* MZ-103: playback status + retry (readable size, >=44px touch target) */
+.play-status {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.play-status[hidden],
+.retry-btn[hidden] { display: none; }
+.play-status[data-state="unavailable"],
+.play-status[data-state="offline"] { border-color: var(--accent-c); }
+.retry-btn { min-block-size: 44px; inline-size: 100%; }
+
+
+/* ===== MZ-104: match strip (target progress, undo, rematch) under the team bar ===== */
+.match-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.match-strip[hidden],
+.match-status[hidden] { display: none; }
+
+.match-status {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.match-status-text {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.match-track {
+  display: block;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--border-soft);
+  overflow: hidden;
+}
+
+.match-fill {
+  display: block;
+  block-size: 100%;
+  inline-size: 0;
+  background: var(--accent-a);
+  transition: inline-size 240ms var(--ease);
+}
+
+.match-strip--won .match-fill { background: var(--success); }
+.match-strip--won .match-status-text { color: var(--success); }
+
+.match-btn {
+  flex: 0 1 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.match-btn[hidden] { display: none; }
+.match-btn:disabled { opacity: 0.45; cursor: default; }
+.match-btn--primary { border-color: var(--accent-a); background: var(--accent-wash); }
+
+.match-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+
+.match-target .modal-label { margin: 0; }
+
+.match-select {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.match-select:focus-visible,
+.match-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#scoreUndoBtn:disabled { opacity: 0.45; }
+
+@media (max-height: 680px) {
+  .match-btn { min-block-size: 44px; }
+  .match-status-text { font-size: 0.8125rem; }
+}
+
+/* MZ-101: first-game activation — round badge and dismissible host/guest tip */
+.round-badge { display: inline-block; margin: 0 auto 6px; padding: 2px 12px; border-radius: 999px; font-size: 0.9375rem; font-weight: 700; background: rgba(255,255,255,0.12); }
+.round-badge[hidden], .role-tip[hidden] { display: none; }
+.role-tip { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: rgba(124,58,237,0.22); max-inline-size: 100%; box-sizing: border-box; }
+.role-tip-text { flex: 1; margin: 0; font-size: 0.9375rem; line-height: 1.4; overflow-wrap: anywhere; }
+.role-tip-close { flex: none; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 1.4rem; cursor: pointer; }
