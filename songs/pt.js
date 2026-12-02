@@ -317,8 +317,8 @@ window.SONGS_BY_LANG.pt = [
   { title: "Canto das Três Raças", artist: "Clara Nunes", year: 1976, youtubeId: "9OBBkQxMtXs" },
 
   // --- Mamonas Assassinas ---
-  { title: "Pelados em Santos", artist: "Mamonas Assassinas", year: 1995 },
-  { title: "Robocop Gay", artist: "Mamonas Assassinas", year: 1995 },
+  { title: "Pelados em Santos", artist: "Mamonas Assassinas", year: 1995, status: "no_match", reason: "no_artist_title_match" },
+  { title: "Robocop Gay", artist: "Mamonas Assassinas", year: 1995, status: "no_match", reason: "no_artist_title_match" },
   { title: "Vira-Vira", artist: "Mamonas Assassinas", year: 1995, youtubeId: "1WjI3DLOk4c" },
 
   // --- Reggae, rock alternativo e pagode 2000 (adições) ---
@@ -332,7 +332,7 @@ window.SONGS_BY_LANG.pt = [
 
   // --- Axé anos 90 (adições) ---
   { title: "Segura o Tchan", artist: "É o Tchan", year: 1995, youtubeId: "YWxiK7TFN5k", status: "disabled", reason: "live" },
-  { title: "Dança da Manivela", artist: "Asa de Águia", year: 1994 },
+  { title: "Dança da Manivela", artist: "Asa de Águia", year: 1994, status: "no_match", reason: "no_artist_title_match" },
   { title: "Liberar Geral", artist: "Terra Samba", year: 1997, youtubeId: "IU4Bj_BYUZI" },
   { title: "Bate Lata", artist: "Banda Beijo", year: 1994, youtubeId: "mb73dmUNIq4" },
 
@@ -344,7 +344,7 @@ window.SONGS_BY_LANG.pt = [
   { title: "Eguinha Pocotó", artist: "MC Serginho", year: 2003, youtubeId: "tRJ_dCYKv0A" },
 
   // --- Sertanejo — raiz a universitário (adições) ---
-  { title: "É o Amor", artist: "Zezé Di Camargo e Luciano", year: 1991 },
+  { title: "É o Amor", artist: "Zezé Di Camargo e Luciano", year: 1991, status: "no_match", reason: "no_artist_title_match" },
   { title: "Desculpe, Mas Eu Vou Chorar", artist: "Leandro & Leonardo", year: 1990, youtubeId: "W6wAWdd_p5Q" },
   { title: "Não Aprendi a Dizer Adeus", artist: "Leandro & Leonardo", year: 1991, youtubeId: "e2bI5DxZj7I" },
   { title: "Um Sonhador", artist: "Leandro & Leonardo", year: 1992, youtubeId: "Tw6vosUnGdc" },
