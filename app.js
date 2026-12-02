@@ -259,7 +259,9 @@
     if (provider) provider.stop();
     setPlayState("empty");
     var newEmpty = opts && opts.newEmpty;
-    showMessage(newEmpty ? "newNoSongs" : "noSongs", newEmpty ? "newNoSongsHint" : "tryRefresh");
+    var decadeEmpty = opts && opts.decadeEmpty;
+    showMessage(newEmpty ? "newNoSongs" : decadeEmpty ? "decadeNoSongs" : "noSongs",
+      newEmpty ? "newNoSongsHint" : decadeEmpty ? "decadeNoSongsHint" : "tryRefresh");
     updatePrimaryButton();
   }
 
@@ -309,10 +311,15 @@
       opt.hidden = empty;
       opt.disabled = empty;
     }
-    var sel = decadeSelect.options[decadeSelect.selectedIndex];
-    if (sel && sel.disabled) {
-      decadeSelect.value = "all";
-      decadeStart = null;
+    // MZ-203: עשור שנבחר ע"י המשתמש לא מורחב בשקט ל"הכל" במעבר שפה — האפשרות נשארת
+    // גלויה ומוצג מצב ריק ברור (decadeNoSongs) עם הנחיה לבחור עשור אחר.
+    if (decadeStart !== null) {
+      for (var j = 0; j < decadeSelect.options.length; j++) {
+        if (Number(decadeSelect.options[j].value) === decadeStart) {
+          decadeSelect.options[j].hidden = false;
+          decadeSelect.options[j].disabled = false;
+        }
+      }
     }
   }
 
@@ -361,11 +368,40 @@
     return fresh.length >= RECENT_MIN_POOL ? fresh : pool;
   }
 
+  function keyOf(s) {
+    return window.MuzikaShuffleEngine && window.MuzikaShuffleEngine.keyOf ?
+      window.MuzikaShuffleEngine.keyOf(s) : songKey(s);
+  }
+  function poolHasKey(pool, song) {
+    var k = keyOf(song);
+    return pool.some(function (s) { return keyOf(s) === k; });
+  }
+
+  // MZ-203: חוזה הזכאות היחיד (musicProvider.eligibility) + ניקוי כפילויות מזהה הקלטה
+  // בתוך מאגר אחד (הראשון נשאר; כיסויים עם מזהה שונה נשמרים).
+  function eligibleDeduped(list) {
+    var elig = window.MuzikaMusicProvider && window.MuzikaMusicProvider.eligibility;
+    var seen = {};
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (s) {
+      var e = elig ? elig(s) : { ok: !!(s && typeof s.title === "string" && s.title.trim() && typeof s.artist === "string" && s.artist.trim()), id: s && s.youtubeId };
+      if (!e.ok) return;
+      var k = "id:" + e.id;
+      if (e.id && seen[k]) return;
+      if (e.id) seen[k] = true;
+      out.push(s);
+    });
+    return out;
+  }
+
   // opts.exclude: שיר שאסור לבחור (למשל זה שנכשל). מחזיר true אם התחיל ניגון.
   function pickAndPlay(opts) {
     var pool = activePool();
     var exclude = opts && opts.exclude;
-    if (exclude) pool = pool.filter(function (s) { return exclude.indexOf(s) === -1; });
+    if (exclude) {
+      var excludeKeys = exclude.map(keyOf);
+      pool = pool.filter(function (s) { return excludeKeys.indexOf(keyOf(s)) === -1; });
+    }
     if (exclude && !pool.length) return false; // אין חלופה — הקורא מציג "לא זמין"
     if (!(opts && opts.auto)) { autoSkips = 0; failedInStreak = []; }
 
@@ -376,11 +412,11 @@
       return false;
     }
     if (!pool.length) {
-      clearDisplay();
+      clearDisplay(decadeStart !== null ? { decadeEmpty: true } : undefined);
       return false;
     }
 
-    var next = (pendingNext && pool.indexOf(pendingNext) !== -1) ?
+    var next = (pendingNext && poolHasKey(pool, pendingNext)) ?
       pendingNext :
       (engine ? engine.pick(pool) : pool[Math.floor((window.MuzikaRandom ? window.MuzikaRandom() : Math.random()) * pool.length)]);
     if (engine) engine.commit(next);
@@ -487,10 +523,7 @@
   // API ל-lang.js: קריאה עם מאגר שירים חדש (טעינה ראשונה או החלפת שפה).
   // ---------------------------------------------------------------------
   function setSongs(newSongs, opts) {
-    songs = Array.isArray(newSongs) ? newSongs.filter(function (s) {
-      return s && typeof s.title === "string" && s.title.trim() &&
-        typeof s.artist === "string" && s.artist.trim();
-    }) : [];
+    songs = eligibleDeduped(newSongs);
     songsLoaded = true;
     activeRound = 0;
     if (provider) provider.stop(); // מבטל כל אירוע/טיימר מהסיבוב הקודם (שפה קודמת)
