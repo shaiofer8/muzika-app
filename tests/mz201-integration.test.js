@@ -508,7 +508,7 @@ test("37 every data-i18n / data-i18n-aria key used by index.html exists in all 1
 });
 test("38 one coherent SW cache version, every shell file exists, all scripts of index.html are precached", () => {
   const sw = read("service-worker.js"); const v = sw.match(/muzika-app-v(\d+)/g);
-  assert.deepStrictEqual(v, ["muzika-app-v37"]);
+  assert.deepStrictEqual(v, ["muzika-app-v38"]);
   const shell = (/APP_SHELL = \[([\s\S]*?)\]/.exec(sw)[1].match(/"([^"]+)"/g) || []).map((s) => s.slice(1, -1));
   shell.filter((f) => f !== "/").forEach((f) => assert.ok(fs.existsSync(path.join(ROOT, f)), f + " missing"));
   (HTML.match(/<script src="([^"]+)"/g) || []).map((s) => /"([^"]+)"/.exec(s)[1]).forEach((s) => assert.ok(shell.indexOf("/" + s) !== -1, s + " not precached"));
@@ -710,7 +710,7 @@ async function runBrowser() {
   const swOk = await waitFor("!!navigator.serviceWorker&&!!navigator.serviceWorker.controller||(navigator.serviceWorker.getRegistration().then(function(r){return !!(r&&r.active)}))", 8000);
   await sleep(1500);
   const cacheNames = await evalIn("caches.keys().then(function(k){return JSON.stringify(k)})");
-  expect(swOk && /muzika-app-v37/.test(cacheNames) && !/v36/.test(cacheNames), "service worker active with exactly one cache version: " + cacheNames);
+  expect(swOk && /muzika-app-v38/.test(cacheNames) && !/v37/.test(cacheNames), "service worker active with exactly one cache version: " + cacheNames);
   await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send("Page.navigate", { url: "http://127.0.0.1:" + cand.port + "/index.html" });
   expect(await waitFor("document.readyState==='complete'&&!!document.getElementById('primaryBtn')", 6000), "offline reload serves the app shell from the service worker cache");

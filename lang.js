@@ -135,23 +135,47 @@
   }
 
   var langRequest = 0;
+  // Language whose pack failed to load (offline). The player's choice stays saved/current;
+  // we retry on reconnect or on tap, and never claim the pack is playable until it loads.
+  var pendingLang = null;
+  function setRetryVisible(show) {
+    var btn = document.getElementById("langRetryBtn");
+    if (btn) btn.hidden = !show;
+  }
+  function retryPending() {
+    if (pendingLang && pendingLang === current) setLang(pendingLang, { initial: !window.MuzikaAppStarted, retry: true });
+  }
+  window.addEventListener("online", retryPending);
+  (function () {
+    var btn = document.getElementById("langRetryBtn");
+    if (btn) btn.addEventListener("click", retryPending);
+  })();
+
   function setLang(code, opts) {
     opts = opts || {};
     if (!langInfo(code)) return;
     var requestId = ++langRequest;
+    pendingLang = null;
+    setRetryVisible(false);
     current = code;
-    if (!opts.initial) saveLang(code); // only a choice from the menu is remembered
+    if (!opts.initial && !opts.retry) saveLang(code); // only a choice from the menu is remembered
     applyDirLang(code);
     applyTranslations();
     updateLangButton(code);
 
     loadSongs(code, function (songs) {
       if (requestId !== langRequest) return;
-      if (!songs || !songs.length) {
+      if (!songs) { // load failure (offline / blocked), not an empty pack
+        pendingLang = code;
+        setRetryVisible(true);
+        if (window.MuzikaApp) window.MuzikaApp.showError({ langFailed: true });
+      } else if (!songs.length) {
         if (window.MuzikaApp) window.MuzikaApp.showError();
-      } else if (opts.initial && window.MuzikaApp) {
+      } else if (opts.initial && !window.MuzikaAppStarted && window.MuzikaApp) {
+        window.MuzikaAppStarted = true;
         window.MuzikaApp.init(songs);
       } else if (window.MuzikaApp) {
+        window.MuzikaAppStarted = true;
         window.MuzikaApp.reload(songs);
       }
       if (window.MuzikaScore) window.MuzikaScore.refresh();

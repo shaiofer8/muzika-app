@@ -513,7 +513,11 @@
   window.MuzikaApp = {
     init: function (newSongs) { setSongs(newSongs); },
     reload: function (newSongs) { setSongs(newSongs); },
-    showError: function () { clearDisplay(); },
+    // opts.langFailed: the language pack could not be loaded (e.g. offline) - say so honestly, not "no songs".
+    showError: function (opts) {
+      clearDisplay();
+      if (opts && opts.langFailed) showMessage("langOffline", "langOfflineHint");
+    },
     getPlayState: function () { return playState; }
   };
 })();
