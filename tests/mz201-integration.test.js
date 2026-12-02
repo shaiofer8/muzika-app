@@ -737,7 +737,7 @@ async function runBrowser() {
   console.log("  baseline " + BASE_SHA.slice(0, 7) + "  returning: " + stat(out.base.ret) + " | fresh: " + stat(out.base.fresh));
   console.log("  candidate          returning: " + stat(out.cand.ret) + " | fresh: " + stat(out.cand.fresh));
   console.log("\nBROWSER MATRIX: " + loads + " page loads (" + WIDTHS.join("/") + "px x " + LANGS.join(",") + " x " + GROUPS.join("/") + " groups + fresh/failure flows), " + checks + " checks, " + bad + " failed, " + (Date.now() - t0all) + "ms");
-  console.log("  OBSERVED GAP (pre-existing HUB-3, not changed): 3-team +1 chips are 40x46px in " + chip3Gap + " measurements");
+  console.log("  OBSERVED (MZ-202 raised the 3-team +1 from 40x46 to >=44x44; measurements below 44px: " + chip3Gap + " measurements");
   console.log("  team names ellipsized by design (HUB-3 narrow layout; shrink to 12px first): " + ellipsized + " occurrences");
   console.log("  blocked non-local requests (all failed by the harness, none reached a network): " + Array.from(blockedExternal).slice(0, 8).join(", ") + (blockedExternal.size > 8 ? " ..." : ""));
   failures.slice(0, 80).forEach((f) => console.log("  BROWSER FAIL: " + f));
