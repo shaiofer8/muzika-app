@@ -69,36 +69,52 @@
     var isPlaying = false; // true כשקיבלנו onStateChange:1 (ניגון התחיל)
     var fallbackTimer = null;
     var currentSong = null;
+    var round = 0;          // מזהה סיבוב ניגון; כל play()/stop() מבטל סיבובים קודמים
+    var frameLoaded = false; // אירועים לפני onload של ה-iframe הנוכחי נחשבים ישנים
+
+    // זמן מקסימלי (ms) מ-play() עד אירוע "מנגן" לפני שמדווחים תקיעה/חסימת autoplay.
+    var START_TIMEOUT_MS = 8000;
+    function emit(name, extra) {
+      var detail = { round: round };
+      if (extra) for (var k in extra) detail[k] = extra[k];
+      window.dispatchEvent(new CustomEvent(name, { detail: detail }));
+    }
 
     function clearFallbackTimer() {
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
     }
 
+    function isYouTubeOrigin(origin) {
+      return typeof origin === "string" &&
+        /^https:\/\/(www\.|m\.)?youtube(-nocookie)?\.com$/.test(origin);
+    }
+
     // מאזין גלובלי יחיד לאירועי YouTube IFrame API.
-    // בודקים evt.origin (ולא evt.source!) — השוואת source לא אמינה ב-cross-origin.
     var listenerAdded = false;
     function ensureListener() {
       if (listenerAdded) return;
       listenerAdded = true;
       window.addEventListener("message", function (evt) {
-        // פילטר: רק הודעות מיוטיוב
-        if (!evt.origin || evt.origin.indexOf("youtube.com") < 0) return;
-        if (!frameEl || typeof evt.data !== "string") return;
+        // פילטר: רק הודעות מיוטיוב (מארח מדויק, לא סתם מחרוזת שמכילה youtube.com),
+        // ורק מה-iframe הנוכחי (חלון זר או iframe שהוחלף בינתיים מתעלמים ממנו).
+        if (!isYouTubeOrigin(evt.origin)) return;
+        if (!frameEl || !frameLoaded || typeof evt.data !== "string") return;
+        if (evt.source && frameEl.contentWindow && evt.source !== frameEl.contentWindow) return;
         var data;
         try { data = JSON.parse(evt.data); } catch (e) { return; }
         if (!data) return;
 
         if (data.event === "onStateChange") {
-          if (data.info === 1) {
+          if (data.info === 1 && !isPlaying) {
             isPlaying = true;
             clearFallbackTimer();
-            window.dispatchEvent(new CustomEvent("muzika:playing"));
+            emit("muzika:playing");
           }
         } else if (data.event === "onError") {
           // 100 = סרטון לא קיים/הוסר, 101/150 = הטמעה חסומה ע"י הבעלים
           if (data.info === 100 || data.info === 101 || data.info === 150) {
             clearFallbackTimer();
-            window.dispatchEvent(new CustomEvent("muzika:videoUnavailable"));
+            emit("muzika:videoUnavailable", { code: data.info });
           }
         }
       }, false);
@@ -119,9 +135,12 @@
         if (!container) return;
         ensureListener();
         clearFallbackTimer();
+        round++;
+        var myRound = round;
         isPlaying = false;
+        frameLoaded = false;
         currentSong = song;
-        container.innerHTML = "";
+        container.innerHTML = ""; // iframe אחד לכל היותר: הקודם מוסר לפני יצירת החדש
         var iframe = document.createElement("iframe");
         iframe.src = embedSrc(song);
         iframe.title = (opts && opts.hideMetadata) ? "שיר מתנגן" : (song.title + " – " + song.artist);
@@ -131,13 +150,26 @@
 
         // לאחר שה-iframe עלה: שלח "listening" ליוטיוב כדי לקבל events
         iframe.addEventListener("load", function () {
+          if (frameEl !== iframe || myRound !== round) return;
+          frameLoaded = true;
           sendListening(iframe);
         });
 
         container.appendChild(iframe);
         frameEl = iframe;
         mounted = true;
+        // watchdog חסום-זמן: אם לא הגיע אירוע "מנגן" (autoplay חסום, רשת חלשה,
+        // אירוע שאבד) — מדווחים פעם אחת; ההחלטה מה לעשות שייכת ל-app.js.
+        fallbackTimer = setTimeout(function () {
+          fallbackTimer = null;
+          if (myRound !== round || !mounted || isPlaying) return;
+          emit("muzika:playbackStalled", { reason: frameLoaded ? "no-start" : "no-load" });
+        }, START_TIMEOUT_MS);
+        return myRound;
       },
+
+      getRound: function () { return round; },
+      startTimeoutMs: START_TIMEOUT_MS,
 
       updateTitle: function (song) {
         if (frameEl) frameEl.title = song.title + " – " + song.artist;
@@ -148,8 +180,10 @@
 
       stop: function () {
         clearFallbackTimer();
+        round++;
         if (container) container.innerHTML = "";
         frameEl = null;
+        frameLoaded = false;
         mounted = false;
         isPlaying = false;
         currentSong = null;

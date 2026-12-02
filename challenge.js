@@ -1,7 +1,12 @@
 // challenge.js — קישור אתגר: זרע (seed) בכתובת קובע את סדר השירים, כך שמי שנכנס
-// לקישור מקבל את אותו רצף שירים כמו השולח. בלי זרע, המשחק רנדומלי כרגיל.
+// לקישור מקבל את אותו רצף שירים כמו השולח (באותה גרסת מאגר ואותו מאגר זכאי).
+// בלי זרע תקין, המשחק רנדומלי כרגיל. הכתובת לא נושאת שמות, ניקוד או מידע פרטי.
 (function () {
   "use strict";
+
+  var CANONICAL_URL = "https://muzika.sofrimyamim.com/";
+  var CATALOG_VERSION = 1; // עולה כשמאגר/אלגוריתם הבחירה משתנים כך שרצפים ישנים כבר לא זהים
+  var MAX_SEED = 4294967295;
 
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -14,9 +19,30 @@
     };
   }
 
-  var params = new URLSearchParams(window.location.search);
-  var seedParam = params.get("seed");
-  var seed = seedParam && /^\d{1,10}$/.test(seedParam) ? Number(seedParam) : null;
+  // ולידציה קפדנית וחסומה: 1..4294967295 ספרות בלבד, בלי אפסים מובילים.
+  function parseSeed(value) {
+    if (typeof value !== "string" || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    var n = Number(value);
+    return n <= MAX_SEED ? n : null;
+  }
+
+  // קוד שפה: שתי אותיות קטנות בלבד; נתמך רק אם קיים במילון.
+  function parseLang(value) {
+    if (typeof value !== "string" || !/^[a-z]{2}$/.test(value)) return null;
+    return window.I18N && window.I18N[value] ? value : null;
+  }
+
+  function parseVersion(value) {
+    if (typeof value !== "string" || !/^[1-9]\d{0,2}$/.test(value)) return null;
+    return Number(value);
+  }
+
+  var params;
+  try { params = new URLSearchParams(window.location.search); } catch (e) { params = new URLSearchParams(""); }
+  var seed = parseSeed(params.get("seed"));
+  var lang = seed !== null ? parseLang(params.get("lang")) : null;
+  var linkVersion = seed !== null ? parseVersion(params.get("v")) : null;
+  var versionDiffers = seed !== null && linkVersion !== CATALOG_VERSION;
 
   if (seed !== null) {
     window.MuzikaRandom = mulberry32(seed);
@@ -25,24 +51,44 @@
   function showBanner() {
     var banner = document.getElementById("challengeBanner");
     if (!banner) return;
-    var lang = window.MuzikaLang && window.MuzikaLang.get();
     var text = window.MuzikaLang ? window.MuzikaLang.t("challengeBanner") : "";
     if (!text || text === "challengeBanner") return;
+    if (versionDiffers) {
+      var note = window.MuzikaLang.t("challengeVersionNote");
+      if (note && note !== "challengeVersionNote") text += " " + note;
+    }
     banner.textContent = text;
     banner.hidden = false;
   }
 
-  function makeLink() {
-    var s = Math.floor(Math.random() * 1000000000) + 1;
-    var lang = window.MuzikaLang && window.MuzikaLang.get();
-    var url = new URL(window.location.href);
-    url.search = "";
+  function newSeed() {
+    return Math.floor(Math.random() * 1000000000) + 1;
+  }
+
+  // קישור אתגר: תמיד על הכתובת הקנונית, רק seed/lang/v. אין שמות או ניקוד.
+  function makeLink(opts) {
+    opts = opts || {};
+    var s = parseSeed(String(opts.seed || newSeed())) || newSeed();
+    var l = parseLang(opts.lang || (window.MuzikaLang && window.MuzikaLang.get())) || null;
+    var url = new URL(CANONICAL_URL);
     url.searchParams.set("seed", String(s));
-    if (lang) url.searchParams.set("lang", lang);
+    if (l) url.searchParams.set("lang", l);
+    url.searchParams.set("v", String(CATALOG_VERSION));
     return url.toString();
   }
 
-  window.MuzikaChallenge = { isChallenge: seed !== null, showBanner: showBanner, makeLink: makeLink };
+  window.MuzikaChallenge = {
+    isChallenge: seed !== null,
+    seed: seed,
+    lang: lang,
+    versionDiffers: versionDiffers,
+    canonicalUrl: CANONICAL_URL,
+    version: CATALOG_VERSION,
+    parseSeed: parseSeed,
+    parseLang: parseLang,
+    showBanner: showBanner,
+    makeLink: makeLink
+  };
   if (seed !== null) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showBanner);
     else showBanner();

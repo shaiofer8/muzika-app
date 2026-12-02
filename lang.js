@@ -75,6 +75,7 @@
       ariaNodes[j].setAttribute("aria-label", t(ariaNodes[j].getAttribute("data-i18n-aria")));
     }
     document.title = t("docTitle");
+    if (window.MuzikaChallenge && window.MuzikaChallenge.isChallenge) window.MuzikaChallenge.showBanner();
   }
 
   function applyDirLang(code) {
@@ -210,5 +211,6 @@
   window.MuzikaLang = { t: t, get: function () { return current; }, set: setLang };
 
   buildLangGrid();
-  setLang(getSavedLang(), { initial: true });
+  // A valid challenge link carries its language so both players draw from the same pool.
+  setLang((window.MuzikaChallenge && window.MuzikaChallenge.lang) || getSavedLang(), { initial: true });
 })();
