@@ -16,6 +16,22 @@
     return song.providerTrackId || song.youtubeId || "";
   }
 
+  // MZ-203: חוזה זכאות יחיד וטהור (ללא רשת, ללא בדיקת YouTube) למטא-דאטה מקומי.
+  // eligibility(song) -> { ok, reason, id, canonical }. סיבות: malformed | missing-text |
+  // disabled | no-id | bad-id. canonical=false: מזהה תקין בתווים אך לא באורך 11 (נשאר זכאי, "לא ידוע").
+  var ID_SAFE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  var ID_CANON_RE = /^[A-Za-z0-9_-]{11}$/;
+  function isText(v) { return typeof v === "string" && v.trim() !== ""; }
+  function eligibility(song) {
+    if (!song || typeof song !== "object" || Array.isArray(song)) return { ok: false, reason: "malformed" };
+    if (!isText(song.title) || !isText(song.artist)) return { ok: false, reason: "missing-text" };
+    if (song.status === "disabled" || song.enabled === false) return { ok: false, reason: "disabled" };
+    var raw = song.providerTrackId || song.youtubeId;
+    if (!raw) return { ok: false, reason: "no-id" };
+    if (typeof raw !== "string" || !ID_SAFE_RE.test(raw)) return { ok: false, reason: "bad-id" };
+    return { ok: true, reason: "ok", id: raw, canonical: ID_CANON_RE.test(raw) };
+  }
+
   function searchQuery(song) {
     return song.artist + " " + song.title;
   }
@@ -210,6 +226,8 @@
   window.MuzikaMusicProvider = {
     // בגרסה זו יש ספק אחד בלבד; הפרמטר קיים כדי שקוד קורא (app.js) לא
     // יצטרך להשתנות ביום שיתווסף ספק שני אמיתי.
+    eligibility: eligibility,
+    isEligible: function (song) { return eligibility(song).ok; },
     create: function (providerName) {
       return createYouTubeProvider();
     }
