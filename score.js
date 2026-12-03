@@ -180,7 +180,27 @@
       }
       bar.appendChild(buildChip(i));
     }
+    fitNames();
   }
+
+  // Narrow screens: shrink a long team name gradually (from its CSS size down to 12px, never smaller); only then does the CSS ellipsis apply.
+  var MIN_NAME_PX = 12;
+  function fitNames() {
+    if (!bar) return;
+    var names = bar.querySelectorAll(".team-chip-name");
+    for (var i = 0; i < names.length; i++) {
+      var el = names[i];
+      el.style.fontSize = "";
+      var size = parseFloat(window.getComputedStyle(el).fontSize) || 14;
+      while (size > MIN_NAME_PX && el.scrollWidth > el.clientWidth) {
+        size = Math.max(MIN_NAME_PX, size - 0.5);
+        el.style.fontSize = size + "px";
+      }
+    }
+  }
+  window.addEventListener("resize", fitNames);
+  window.addEventListener("load", fitNames);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNames);
 
   function buildChip(idx) {
     var chip = document.createElement("div");
