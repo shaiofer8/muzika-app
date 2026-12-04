@@ -15,7 +15,7 @@
   const MODES = Object.freeze(['classic', 'artist', 'year', 'decade', 'timed', 'tournament']);
   const KINDS = Object.freeze(['song', 'artist', 'year', 'decade']);
   const ROUND_EVENTS = new Set(['PLAYING', 'BUFFERING', 'AWARD', 'SKIP', 'END_ROUND']);
-  const EVENTS = new Set(['START', 'START_ROUND', 'PLAYING', 'BUFFERING', 'PAUSE', 'RESUME', 'HIDE', 'SHOW', 'AWARD', 'UNDO', 'SKIP', 'END_ROUND', 'TICK', 'END', 'TIEBREAK', 'REMATCH']);
+  const EVENTS = new Set(['START', 'START_ROUND', 'PLAYING', 'BUFFERING', 'PAUSE', 'RESUME', 'HIDE', 'SHOW', 'AWARD', 'UNDO', 'SKIP', 'END_ROUND', 'TICK', 'END', 'TIEBREAK', 'FINALIZE', 'REMATCH']);
   const int = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max;
   const safeText = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 512;
   const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -76,7 +76,12 @@
   function fail(s, reason) { return {state: s, accepted: false, reason, effects: []}; }
   function finish(s, reason, effects) {
     s.phase = 'finished'; s.finishReason = reason;
-    if (!s.completionReported) { s.completionReported = true; effects.push({type:'MATCH_COMPLETE', reason}); }
+    // Effect contract: MATCH_COMPLETE{final:false} is provisional (a tied tournament may still go to TIEBREAK; it
+    // never marks completionReported). MATCH_COMPLETE{final:true} is the single authoritative completion; an UNDO out
+    // of a finished target match emits MATCH_REOPENED and clears the flag so the corrected finish reports once more.
+    const tied = s.config.mode === 'tournament' && reason === 'tournament_complete' && !s.tiebreak && s.opened < MAX_ROUNDS && winners(s).length >= 2;
+    if (tied) effects.push({type:'MATCH_COMPLETE', reason, final:false});
+    else if (!s.completionReported) { s.completionReported = true; effects.push({type:'MATCH_COMPLETE', reason, final:true}); }
   }
   function endRound(s, skip, effects) {
     const r = s.round;
@@ -149,7 +154,7 @@
       case 'UNDO':
         if (!s.undo || !s.round || s.undo.token!==s.round.token || e.token!==s.round.token || (s.phase!=='round' && !(s.phase==='finished' && s.finishReason==='target'))) return reject('nothing_to_undo');
         n.scores[s.undo.team]=s.undo.prior; n.round.awarded=s.undo.priorAwarded; n.undo=null;
-        if (s.phase==='finished') { n.phase='round'; n.finishReason=null; }
+        if (s.phase==='finished') { n.phase='round'; n.finishReason=null; if (s.completionReported) { n.completionReported=false; effects.push({type:'MATCH_REOPENED'}); } }
         effects.push({type:'POINT_UNDONE',team:s.undo.team,token:s.round.token}); return accept();
       case 'SKIP':
         // An awarded round must be completed rather than silently discarding an earned point.
@@ -164,13 +169,20 @@
       case 'END':
         if (s.phase==='ready'||s.phase==='finished') return reject('invalid_phase');
         finish(n,'host_ended',effects); return accept();
+      case 'FINALIZE': // host accepts the current result (e.g. a tie without tiebreak)
+        if (s.phase!=='finished') return reject('invalid_phase');
+        if (s.completionReported) return reject('already_final');
+        n.completionReported=true; effects.push({type:'MATCH_COMPLETE', reason:s.finishReason, final:true}); return accept();
       case 'TIEBREAK':
         if (s.phase!=='finished'||s.config.mode!=='tournament'||s.finishReason!=='tournament_complete'||winners(s).length<2||s.tiebreak||s.opened>=MAX_ROUNDS) return reject('not_tied');
+        if (s.completionReported) return reject('already_final');
         n.tiebreak=true; n.tiebreakTeams=winners(s); n.phase='between'; n.finishReason=null; n.round=null; n.undo=null; n.paused=false; n.hidden=false;
         effects.push({type:'TIEBREAK_STARTED'}); return accept();
       case 'REMATCH':
         if (s.phase!=='finished'||s.match>=Number.MAX_SAFE_INTEGER) return reject('invalid_phase');
-        return {state:initial(s.config,s.match+1,e.at,e.id),accepted:true,reason:null,effects:[{type:'REMATCH_READY'}]};
+        if (!s.completionReported) effects.push({type:'MATCH_COMPLETE', reason:s.finishReason, final:true});
+        effects.push({type:'REMATCH_READY'});
+        return {state:initial(s.config,s.match+1,e.at,e.id),accepted:true,reason:null,effects};
       default: return reject('invalid_event');
     }
   }
