@@ -71,7 +71,7 @@
     answer_displayed: { trigger: ["auto", "reveal"] },
     repeat_play: { distinct_rounds: "n" },
     rounds_milestone: { distinct_rounds: "n" },
-    match_completed: { teams: "n", trigger: ["target"] }
+    match_completed: { teams: "n", trigger: ["target", "timer", "host", "tournament"] }
   };
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };

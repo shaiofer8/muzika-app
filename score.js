@@ -72,6 +72,7 @@
     } catch (e) {
       /* לא קריטי — הניקוד פשוט לא ישרוד רענון */
     }
+    persist(); // MZ-225: the versioned session record (a failed write keeps the previous record)
   }
 
   var state = loadState() || { teamCount: 2, scores: [0, 0], names: [defaultName(0), defaultName(1)], customNames: [false, false], configured: false, target: 0, rounds: 0, matchDone: false, undo: null };
@@ -118,6 +119,7 @@
 
   function changeScore(idx, delta, source) {
     if (!(idx >= 0 && idx < state.teamCount)) return false;
+    if (live) return liveChange(idx, delta, source);
     if (!state.configured) {
       state.configured = true;
       state.scores = state.scores.slice(0, state.teamCount);
@@ -133,12 +135,13 @@
     saveState();
     hooks.change();
     if (delta > 0) track("team_point", { source: source || "popup", teams: state.teamCount });
-    if (completed) track("match_completed", { teams: state.teamCount, trigger: "target" });
+    if (completed) { track("match_completed", { teams: state.teamCount, trigger: "target" }); onMatchComplete(); }
     return true;
   }
 
   // Reverts only the latest score change of the current match. Refuses (and drops the entry) if the score moved since.
   function undoLast() {
+    if (live) return liveUndo();
     var u = state.undo;
     if (!u) return false;
     if (u.idx >= state.teamCount || state.scores[u.idx] !== u.next) {
@@ -177,6 +180,7 @@
   // Destructive actions run only when the user explicitly confirms; cancelling changes nothing (score, names, undo).
   function requestReset(confirmFn) {
     if (!confirmFn(t("resetConfirm"))) return false;
+    if (live) restartLive();
     zeroScores();
     saveState();
     hooks.change();
@@ -185,6 +189,7 @@
 
   function requestRematch(confirmFn) {
     if (!confirmFn(t("rematchConfirm"))) return false;
+    if (live) restartLive();
     zeroScores();
     state.rounds = Math.min(MAX_SCORE, (state.rounds || 0) + 1); // names, team count and target are kept
     saveState();
@@ -242,7 +247,11 @@
   if (required.indexOf(null) !== -1 || required.indexOf(undefined) !== -1) return;
 
   function renderStepper() {
+    state.teamCount = Math.min(MAX_TEAMS, Math.max(minTeams(), state.teamCount));
     els.teamCountValue.textContent = state.teamCount;
+    els.plusBtn.disabled = state.teamCount >= MAX_TEAMS; // the limit is shown, never silently truncated
+    els.minusBtn.disabled = state.teamCount <= minTeams();
+    if (mEls.limit) mEls.limit.hidden = state.teamCount < MAX_TEAMS;
   }
 
   function renderScoreboard() {
@@ -290,6 +299,7 @@
     minus.className = "score-btn minus";
     minus.textContent = "−";
     minus.setAttribute("aria-label", t("teamMinusAriaPrefix") + " " + state.names[idx]);
+    minus.disabled = !!live; // a rules-engine match only moves forward (one point per round) and undoes the latest point
     minus.addEventListener("click", function () { changeScore(idx, -1); });
 
     var value = document.createElement("span");
@@ -359,7 +369,7 @@
 
   // Match strip under the team bar: target progress, winner, undo, rematch.
   function renderMatch() {
-    var w = winners();
+    var w = live ? ((live.view && live.view.winners) || []) : winners();
     var show = state.configured || state.target > 0 || !!state.undo;
     els.strip.hidden = !show;
 
@@ -369,10 +379,12 @@
     else if (state.target) text = t("matchTargetN").replace("{n}", state.target) + " · " + maxScore() + "/" + state.target;
     else if (state.rounds) text = t("matchN").replace("{n}", state.rounds + 1);
     if (state.target && state.rounds && !w.length) text += " · " + t("matchN").replace("{n}", state.rounds + 1);
+    if (live) text = liveStatusText();
     els.statusText.textContent = text;
     if (els.statusText.parentNode) els.statusText.parentNode.hidden = !text;
     els.fill.style.inlineSize = Math.round(progress() * 100) + "%";
     els.strip.classList.toggle("match-strip--won", w.length > 0);
+    if (live) els.strip.hidden = false;
 
     var u = state.undo;
     var undoLabel = u
@@ -382,7 +394,9 @@
       b.disabled = !u;
       b.setAttribute("aria-label", undoLabel);
     });
-    els.rematchBtn.hidden = w.length === 0;
+    els.rematchBtn.hidden = live ? !(live.view && live.view.phase === "finished") : w.length === 0;
+    if (mEls.end) mEls.end.hidden = !live || (live.view && live.view.phase === "finished");
+    els.targetSelect.disabled = !!live;
     els.popupRematch.disabled = !state.configured;
     els.targetSelect.value = String(state.target);
   }
@@ -493,6 +507,7 @@
 
   // Last-resort manual panel (never auto-opens WhatsApp): the user copies, or taps WhatsApp deliberately.
   function showScoreFallback(text) {
+    if (finaleVisible()) { showScoreboardStep(); focusDialog(); } // the manual-copy panel lives in the scoreboard
     scoreFallbackText = text;
     var panel = document.getElementById("scoreShareFallback");
     var field = document.getElementById("scoreShareFallbackText");
@@ -551,12 +566,15 @@
   })();
 
   function showSetupStep() {
+    hideFinale();
     els.setup.hidden = false;
     els.scoreboard.hidden = true;
+    buildModeOptions();
     renderStepper();
   }
 
   function showScoreboardStep() {
+    hideFinale();
     els.setup.hidden = true;
     els.scoreboard.hidden = false;
     renderScoreboard();
@@ -601,7 +619,8 @@
 
   function focusDialog() {
     var target = null;
-    if (!els.scoreboard.hidden) target = els.rows.querySelector(".score-btn.plus");
+    if (finaleVisible()) target = mEls.finale.querySelector("button");
+    else if (!els.scoreboard.hidden) target = els.rows.querySelector(".score-btn.plus");
     else if (!els.setup.hidden) target = els.startBtn;
     if (!target) target = els.closeBtn;
     try { target.focus(); } catch (e) { /* ignore */ }
@@ -687,7 +706,7 @@
   });
 
   els.minusBtn.addEventListener("click", function () {
-    state.teamCount = clampTeamCount(state.teamCount - 1);
+    state.teamCount = Math.max(minTeams(), clampTeamCount(state.teamCount - 1));
     renderStepper();
   });
   els.plusBtn.addEventListener("click", function () {
@@ -696,7 +715,17 @@
   });
 
   els.startBtn.addEventListener("click", function () {
+    if (!planPack()) { installFilter(); return; } // not enough songs for the pack: explained in the setup, nothing starts
+    endLive();
     startScoring();
+    if (modeCfg.mode !== "classic") {
+      zeroScores();           // a rules-engine match always starts at 0-0
+      state.target = 0;
+      beginLive([]);
+    } else {
+      installFilter();
+    }
+    saveState();
     showScoreboardStep();
     renderMatch();
     focusDialog(); // the start button just disappeared: keep focus inside the dialog
@@ -721,9 +750,437 @@
     setTarget(parseInt(els.targetSelect.value, 10));
   });
 
+  // =====================================================================
+  // MZ-225: optional game modes, event packs, local resume and finale wired into the real UI.
+  // Classic two-team play needs none of this: with the default setup nothing below is active (live === null).
+  // =====================================================================
+  var MODE_KEYS = { classic: "modeClassic", artist: "modeArtist", year: "modeYear", decade: "modeDecade", timed: "modeTimed", tournament: "modeTournament" };
+  var MODE_ORDER = ["classic", "artist", "year", "decade", "timed", "tournament"];
+  var TIMER_CHOICES = [30, 60, 90];
+  var modeCfg = { mode: "classic", seconds: 60, pack: "" };
+  var live = null;          // { adapter, base:[..], view, timer, startedAt } while a non-classic match runs
+  var packKeys = null;      // { "artist|title": 1 } restriction chosen through an event pack (null = whole catalog)
+  var pendingResume = null; // a resumable stored session waiting for the user's decision (persist is paused)
+  var sessionStore = null;
+  try { if (window.MuzikaSessionStore) sessionStore = window.MuzikaSessionStore.create({ storage: window.localStorage, now: function () { return Date.now(); } }); } catch (e) { sessionStore = null; }
+  var statusTimer = null;
+
+  var mEls = {
+    mode: document.getElementById("gameModeSelect"), modeNote: document.getElementById("modeNote"),
+    timerRow: document.getElementById("timerRow"), timer: document.getElementById("timerSelect"),
+    pack: document.getElementById("eventPackSelect"), packNote: document.getElementById("packNote"),
+    limit: document.getElementById("teamsLimitNote"), end: document.getElementById("endGameBtn"),
+    finale: document.getElementById("scoreFinale"), status: document.getElementById("modeStatus"),
+    banner: document.getElementById("resumeBanner"), detail: document.getElementById("resumeDetail"),
+    yes: document.getElementById("resumeYesBtn"), no: document.getElementById("resumeNewBtn")
+  };
+  var finaleCtl = null;
+
+  function appApi() { return window.MuzikaApp || {}; }
+  function uiLang() { return (window.MuzikaLang && window.MuzikaLang.get && window.MuzikaLang.get()) || "he"; }
+  function songKeyOf(s) { return s.artist + "|" + s.title; }
+
+  function say(msg, sticky) {
+    if (!mEls.status) return;
+    if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+    mEls.status.textContent = msg || "";
+    mEls.status.hidden = !msg;
+    if (msg && !sticky) statusTimer = setTimeout(function () { mEls.status.hidden = true; mEls.status.textContent = ""; }, 4000);
+  }
+
+  function verifiedYearSongs() {
+    var list = appApi().getPlayableSongs ? appApi().getPlayableSongs() : [];
+    return list.filter(function (s) { return s.yearVerified === true && typeof s.year === "number"; }).length;
+  }
+  function modeAvailable(mode) {
+    if (mode === "year" || mode === "decade" || mode === "tournament") return verifiedYearSongs() >= 2;
+    return true;
+  }
+
+  function buildModeOptions() {
+    if (!mEls.mode) return;
+    mEls.mode.textContent = "";
+    var blocked = false;
+    MODE_ORDER.forEach(function (m) {
+      var o = document.createElement("option");
+      o.value = m;
+      o.textContent = t(MODE_KEYS[m]);
+      if (!modeAvailable(m)) { o.disabled = true; blocked = true; }
+      mEls.mode.appendChild(o);
+    });
+    if (!modeAvailable(modeCfg.mode)) modeCfg.mode = "classic";
+    mEls.mode.value = modeCfg.mode;
+    if (mEls.modeNote) { mEls.modeNote.hidden = !blocked; mEls.modeNote.textContent = blocked ? t("modeUnavailable") : ""; }
+    if (mEls.timer) {
+      mEls.timer.textContent = "";
+      TIMER_CHOICES.forEach(function (n) {
+        var o = document.createElement("option");
+        o.value = String(n);
+        o.textContent = t("timerOption").replace("{n}", n);
+        mEls.timer.appendChild(o);
+      });
+      mEls.timer.value = String(modeCfg.seconds);
+    }
+    if (mEls.timerRow) mEls.timerRow.hidden = modeCfg.mode !== "timed";
+    buildPackOptions();
+  }
+
+  function buildPackOptions() {
+    if (!mEls.pack) return;
+    mEls.pack.textContent = "";
+    var none = document.createElement("option");
+    none.value = "";
+    none.textContent = t("packNone");
+    mEls.pack.appendChild(none);
+    var P = window.MuzikaEventPacks;
+    var lp = P && P.listPacks ? P.listPacks(uiLang()) : null;
+    if (lp && lp.ok) lp.packs.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p.id;
+      o.textContent = p.label;
+      mEls.pack.appendChild(o);
+    });
+    mEls.pack.value = modeCfg.pack;
+    if (mEls.pack.value !== modeCfg.pack) { modeCfg.pack = ""; mEls.pack.value = ""; }
+  }
+
+  function minTeams() { return modeCfg.mode === "classic" ? MIN_TEAMS : 2; }
+
+  // Event pack: the planner decides eligibility on the real, already-eligible local pool. Never applied silently when insufficient.
+  function planPack() {
+    packKeys = null;
+    if (mEls.packNote) { mEls.packNote.hidden = true; mEls.packNote.textContent = ""; }
+    if (!modeCfg.pack) return true;
+    var P = window.MuzikaEventPacks, songs = appApi().getPlayableSongs ? appApi().getPlayableSongs() : [];
+    var lang = uiLang();
+    var recs = songs.map(function (s) {
+      return { title: s.title, artist: s.artist, youtubeId: s.youtubeId, year: s.yearVerified === true ? s.year : undefined, lang: lang, childSafe: s.childSafe, childSafeVerified: s.childSafeVerified };
+    });
+    var res = P ? P.plan({ packId: modeCfg.pack, uiLocale: lang, songs: recs, seed: String(Date.now()) }) : { ok: false };
+    if (!res.ok || !res.rounds.length) {
+      if (mEls.packNote) { mEls.packNote.hidden = false; mEls.packNote.textContent = t("packInsufficient"); }
+      return false;
+    }
+    packKeys = {};
+    res.rounds.forEach(function (r) { packKeys[r.artist + "|" + r.title] = 1; });
+    return true;
+  }
+
+  function installFilter() {
+    if (!appApi().setPoolFilter) return;
+    if (!packKeys && !live) { appApi().setPoolFilter(null); return; }
+    appApi().setPoolFilter(function (song) {
+      if (packKeys && !packKeys[songKeyOf(song)]) return false;
+      if (live) {
+        var k = live.adapter.view().nextKind;
+        if (k === "year" || k === "decade") return song.yearVerified === true && typeof song.year === "number";
+      }
+      return true;
+    });
+  }
+
+  // ---- live (non-classic) match ----
+  function monotonicNow() { return Math.floor(window.performance && performance.now ? performance.now() : Date.now()); }
+
+  function endLive() {
+    if (live && live.timer) clearInterval(live.timer);
+    live = null;
+  }
+
+  function beginLive(base) {
+    var A = window.MuzikaGameModesAdapter;
+    endLive();
+    if (modeCfg.mode === "classic" || !A) { installFilter(); return true; }
+    var cfg = { mode: modeCfg.mode, teams: state.teamCount, seed: (Date.now() % 4294967295) + 1 };
+    if (modeCfg.mode === "timed") cfg.seconds = modeCfg.seconds;
+    var adapter;
+    try { adapter = A.create({ config: cfg, now: monotonicNow }); } catch (e) { modeCfg.mode = "classic"; installFilter(); return false; }
+    live = { adapter: adapter, base: base || [], view: null, timer: null };
+    state.target = 0; // non-classic matches end by their own rules; the classic target does not apply
+    var r = adapter.startMatch();
+    live.view = r.view;
+    // A song is already on screen: it becomes round 1 (and is "playing" when the provider already said so), so scoring works at once.
+    var cur = appApi().getCurrentSongMeta ? appApi().getCurrentSongMeta() : null;
+    if (cur) {
+      var r1 = adapter.startRound(cur);
+      if (r1.accepted) {
+        live.view = r1.view;
+        if (appApi().getPlayState && appApi().getPlayState() === "playing") live.view = adapter.provider({ type: "playing", token: adapter.token() }).view;
+      }
+    }
+    if (modeCfg.mode === "timed") live.timer = setInterval(liveTick, 500);
+    installFilter();
+    applyLiveScores(live.view.scores);
+    return true;
+  }
+
+  function applyLiveScores(scores) {
+    for (var i = 0; i < state.teamCount; i++) state.scores[i] = Math.min(MAX_SCORE, (live.base[i] || 0) + (scores[i] || 0));
+  }
+
+  function liveTick() {
+    if (!live) return;
+    var r = live.adapter.tick();
+    if (r.accepted) handleLive(r); else renderMatch();
+    var v = live.adapter.view();
+    if (v.phase === "round" && modeCfg.mode === "timed") renderMatch();
+  }
+
+  function handleLive(r) {
+    if (!live || !r) return r;
+    live.view = r.view;
+    if (!r.accepted) return r;
+    if (r.host && r.host.score) applyLiveScores(r.host.score.scores);
+    var effects = r.effects || [];
+    var award = effects.filter(function (e) { return e.type === "POINT_AWARDED"; })[0];
+    if (award) { var cur = state.scores[award.team]; state.undo = { idx: award.team, prev: Math.max(0, cur - 1), next: cur }; }
+    else if (effects.some(function (e) { return e.type === "POINT_UNDONE" || e.type === "ROUND_STARTED" || e.type === "ROUND_COMPLETED" || e.type === "ROUND_SKIPPED" || e.type === "REMATCH_READY"; })) state.undo = null;
+    if (effects.some(function (e) { return e.type === "MATCH_COMPLETE" && e.final === false; })) {
+      // a tied tournament: the host accepts the tie (tie-break is not offered in this UI)
+      return handleLive(live.adapter.host({ action: "finalize" }));
+    }
+    var fin = effects.filter(function (e) { return e.type === "MATCH_COMPLETE" && e.final === true; })[0];
+    if (effects.some(function (e) { return e.type === "MATCH_REOPENED"; })) { state.matchDone = false; hideFinale(); }
+    saveState();
+    hooks.change();
+    if (fin) {
+      var TRIG = { target: "target", timer_expired: "timer", host_ended: "host", tournament_complete: "tournament" };
+      track("match_completed", { teams: state.teamCount, trigger: TRIG[fin.reason] || "host" });
+      onMatchComplete();
+    }
+    return r;
+  }
+
+  function liveChange(idx, delta, source) {
+    if (delta < 0) return false;
+    var r = live.adapter.host({ action: "award", team: idx });
+    if (r.accepted) { track("team_point", { source: source || "popup", teams: state.teamCount }); handleLive(r); return true; }
+    if (r.reason === "not_adjudicable") say(t("modeWaitPlay"));
+    else if (r.reason === "already_awarded") say(t("modeOnePoint"));
+    return false;
+  }
+
+  function liveUndo() {
+    var r = live.adapter.host({ action: "undo" });
+    if (!r.accepted) { state.undo = null; hooks.change(); return false; }
+    track("score_undo", { teams: state.teamCount });
+    handleLive(r);
+    return true;
+  }
+
+  function liveEnd() {
+    if (!live || live.view.phase === "finished") return;
+    if (!window.confirm(t("endGameConfirm"))) return;
+    handleLive(live.adapter.host({ action: "end" }));
+  }
+
+  function liveStatusText() {
+    var v = live.view || live.adapter.view();
+    var parts = [t(MODE_KEYS[modeCfg.mode])];
+    if (modeCfg.mode === "timed") {
+      var s = Math.ceil(v.remainingMs / 1000);
+      parts.push("⏱ " + Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2));
+    } else if (modeCfg.mode === "tournament") parts.push(Math.min(v.stage, v.totalStages) + "/" + v.totalStages);
+    if (v.opened) parts.push(t("roundLabel") + " " + v.opened);
+    return parts.join(" · ");
+  }
+
+  window.addEventListener("muzika:songselected", function (e) {
+    if (!live) return;
+    var d = e.detail || {}, a = live.adapter, v = a.view();
+    if (d.auto && v.phase === "round") return; // an unplayable song was replaced: still the same round
+    if (v.phase === "round") {
+      var r1 = a.host({ action: "end_round" });
+      if (!r1.accepted && r1.reason === "not_played") r1 = a.host({ action: "skip" });
+      handleLive(r1);
+    }
+    if (a.view().phase === "between") {
+      var r2 = a.startRound(d.meta);
+      if (!r2.accepted && r2.reason === "metadata_unavailable") say(t("modeUnavailable"));
+      handleLive(r2);
+    }
+  });
+  function providerFeed(type) {
+    return function (e) {
+      if (!live) return;
+      var ar = appApi().getActiveRound ? appApi().getActiveRound() : 0;
+      if (e && e.detail && ar && e.detail.round !== ar) return;
+      var tok = live.adapter.token();
+      if (!tok) return;
+      handleLive(live.adapter.provider({ type: type, token: tok }));
+    };
+  }
+  window.addEventListener("muzika:playing", providerFeed("playing"));
+  window.addEventListener("muzika:resumed", providerFeed("playing"));
+  window.addEventListener("muzika:buffering", providerFeed("buffering"));
+  document.addEventListener("visibilitychange", function () {
+    if (!live) return;
+    var r = live.adapter.setVisible(!document.hidden);
+    if (r.accepted) handleLive(r);
+  });
+
+  // ---- local session continuity (sessionStore) ----
+  function persist() {
+    if (!sessionStore || pendingResume || !state.configured || state.matchDone) return;
+    var groups = [];
+    for (var i = 0; i < state.teamCount; i++) groups.push({ name: String(state.names[i] || "").slice(0, 24), custom: !!state.customNames[i] });
+    var lang = uiLang();
+    var res = sessionStore.save({
+      config: { mode: live ? modeCfg.mode : "classic", uiLang: lang, songLang: lang, groups: groups, opaque: { version: 1, data: { target: state.target, seconds: modeCfg.seconds, pack: modeCfg.pack || "none", rounds: state.rounds || 0 } } },
+      scores: state.scores.slice(0, state.teamCount),
+      round: { index: live && live.view ? live.view.opened : 0, total: 0, target: state.target }
+    });
+    if (!res.ok) say(t("sessionSaveFail"), true);
+    else if (mEls.status && !mEls.status.hidden && mEls.status.textContent === t("sessionSaveFail")) say("");
+  }
+
+  function checkResume() {
+    if (!sessionStore) return;
+    var ld = sessionStore.load();
+    if (ld.status !== "resumable" || !ld.session || ld.session.config.mode === "classic" || !mEls.banner) return;
+    pendingResume = ld.session;
+    appApi().holdAutoStart && appApi().holdAutoStart(true); // resume never starts audio by itself
+    var parts = [];
+    ld.session.scores.forEach(function (sc, i) {
+      var g = ld.session.config.groups[i];
+      parts.push(((g && g.name) || defaultName(i)) + ": " + sc);
+    });
+    mEls.detail.textContent = t(MODE_KEYS[ld.session.config.mode] || "modeClassic") + " · " + parts.join(" · ");
+    mEls.banner.hidden = false;
+  }
+
+  function settleResume() {
+    pendingResume = null;
+    if (mEls.banner) mEls.banner.hidden = true;
+    appApi().holdAutoStart && appApi().holdAutoStart(false);
+  }
+
+  function resumeYes() {
+    var s = pendingResume;
+    if (!s) return;
+    var n = Math.min(MAX_TEAMS, Math.max(1, s.scores.length));
+    state.teamCount = n;
+    state.scores = s.scores.slice(0, n);
+    state.names = []; state.customNames = [];
+    for (var i = 0; i < n; i++) {
+      var g = s.config.groups[i];
+      if (g && g.custom && g.name) { state.names.push(g.name); state.customNames.push(true); }
+      else { state.names.push(defaultName(i)); state.customNames.push(false); }
+    }
+    var data = s.config.opaque && s.config.opaque.data || {};
+    modeCfg.mode = MODE_KEYS[s.config.mode] ? s.config.mode : "classic";
+    modeCfg.seconds = TIMER_CHOICES.indexOf(data.seconds) !== -1 ? data.seconds : 60;
+    modeCfg.pack = typeof data.pack === "string" && data.pack !== "none" ? data.pack : "";
+    state.rounds = toCount(data.rounds, 0);
+    state.configured = true; state.matchDone = false; state.undo = null;
+    state.target = TARGETS.indexOf(data.target) !== -1 ? data.target : 0;
+    if (!modeAvailable(modeCfg.mode)) modeCfg.mode = "classic";
+    planPack();
+    // The rules engine restarts its round counters; the stored scores continue as the base of the resumed match.
+    beginLive(s.scores.slice(0, n));
+    settleResume();
+    saveState();
+    renderBar();
+    renderMatch();
+    if (els.fab && els.fab.focus) els.fab.focus();
+  }
+
+  function resumeNew() {
+    if (sessionStore) sessionStore.startNew();
+    settleResume();
+    endLive();
+    packKeys = null;
+    installFilter();
+    zeroScores();
+    saveState();
+    renderBar();
+    if (appApi().playNow) appApi().playNow();
+  }
+
+  if (mEls.yes) mEls.yes.addEventListener("click", resumeYes);
+  if (mEls.no) mEls.no.addEventListener("click", resumeNew);
+
+  // ---- finale / replay ----
+  function finaleVisible() { return !!mEls.finale && !mEls.finale.hidden; }
+  function hideFinale() {
+    if (finaleCtl) { try { finaleCtl.destroy(); } catch (e) { /* ignore */ } finaleCtl = null; }
+    if (mEls.finale) { mEls.finale.hidden = true; mEls.finale.textContent = ""; }
+  }
+
+  function onMatchComplete() {
+    state.matchDone = true;
+    saveState();
+    if (sessionStore) sessionStore.complete({ outcome: "finished" });
+    showFinale();
+  }
+
+  function showFinale() {
+    var F = window.MuzikaGameFinale;
+    if (!F || !mEls.finale) return;
+    if (els.overlay.hidden) openModal();
+    var groups = [];
+    for (var i = 0; i < state.teamCount; i++) groups.push({ name: state.customNames[i] ? state.names[i] : "", score: state.scores[i] || 0 });
+    hideFinale();
+    els.setup.hidden = true;
+    els.scoreboard.hidden = true;
+    mEls.finale.hidden = false;
+    finaleCtl = F.render(mEls.finale, { id: "m" + (state.rounds || 0) + "-" + monotonicNow() + "-" + Math.floor(Math.random() * 1e6), completed: true, groups: groups }, {
+      lang: uiLang(),
+      onReplay: function () { replay(); },
+      onShare: function () { shareScore(); }
+    });
+    if (finaleCtl && finaleCtl.focus) finaleCtl.focus();
+  }
+
+  function replay() {
+    if (live) {
+      var r = live.adapter.host({ action: "rematch" });
+      if (!r.accepted) { restartLive(); }
+      else {
+        live.base = [];
+        live.view = live.adapter.startMatch().view; // the rematch state is "ready": open the new match
+        for (var i = 0; i < state.teamCount; i++) state.scores[i] = 0;
+        zeroScoresOnly();
+      }
+    } else {
+      zeroScoresOnly();
+    }
+    state.rounds = Math.min(MAX_SCORE, (state.rounds || 0) + 1);
+    track("match_rematch", { teams: state.teamCount, target: state.target });
+    hideFinale();
+    saveState();
+    hooks.change();
+    showScoreboardStep();
+    focusDialog();
+  }
+  function zeroScoresOnly() { zeroScores(); }
+
+  function restartLive() {
+    if (!live) return;
+    beginLive([]);
+    zeroScores();
+  }
+
+  // classic completion also reaches the finale
+  window.MuzikaSessionUi = {
+    mode: function () { return modeCfg.mode; },
+    live: function () { return !!live; },
+    view: function () { return live ? live.adapter.view() : null; },
+    pendingResume: function () { return !!pendingResume; }
+  };
+
+  if (mEls.mode) mEls.mode.addEventListener("change", function () {
+    modeCfg.mode = mEls.mode.value;
+    if (mEls.timerRow) mEls.timerRow.hidden = modeCfg.mode !== "timed";
+    renderStepper();
+  });
+  if (mEls.timer) mEls.timer.addEventListener("change", function () { modeCfg.seconds = parseInt(mEls.timer.value, 10) || 60; });
+  if (mEls.pack) mEls.pack.addEventListener("change", function () { modeCfg.pack = mEls.pack.value; if (mEls.packNote) mEls.packNote.hidden = true; });
+  if (mEls.end) mEls.end.addEventListener("click", liveEnd);
   buildTargetOptions();
   renderStepper();
   renderBar();
+  checkResume();
 
   // ---------------------------------------------------------------------
   // API ל-lang.js: מרענן תוויות (שמות ברירת-מחדל/aria) בהחלפת שפה, בלי
@@ -732,6 +1189,7 @@
   window.MuzikaScore = {
     share: shareScore,
     open: function () { openModal(); },
+    getSessionInfo: function () { return { mode: modeCfg.mode, pack: modeCfg.pack, live: !!live, packSize: packKeys ? Object.keys(packKeys).length : 0, packKeys: packKeys ? Object.keys(packKeys) : [] }; },
     refresh: function () {
       for (var i = 0; i < state.names.length; i++) {
         if (!state.customNames[i]) state.names[i] = defaultName(i);
@@ -739,6 +1197,7 @@
       saveState();
       buildTargetOptions();
       renderBar();
+      if (!els.setup.hidden) buildModeOptions();
       if (!els.overlay.hidden) {
         if (state.configured) renderScoreboard(); else renderStepper();
       }

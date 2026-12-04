@@ -24,7 +24,7 @@
   var SCHEMA = 1;
   var KEYS = { active: "muzika-session-v1", history: "muzika-session-history-v1", meta: "muzika-session-meta-v1" };
   var LIMITS = {
-    maxHistory: 30, maxTeams: 8, maxScore: 9999, maxName: 24, maxGroups: 8,
+    maxHistory: 30, maxTeams: 12, maxScore: 9999, maxName: 24, maxGroups: 12,
     maxFilterKeys: 12, maxFilterItems: 20, maxOpaqueBytes: 512, maxActiveBytes: 4096,
     maxHistoryBytes: 12288, maxAgeMs: 7 * 24 * 3600 * 1000, maxRecent: 8
   };
@@ -286,7 +286,11 @@
       // Replace the previous record only after the new game is valid and saved.
       var t = nowMs();
       if (t === null) return { ok: false, reason: "invalid_clock" };
-      var n = normalize({ gameId: id, config: config, scores: [0, 0], round: {} }, null, t);
+      var groupCount = config && Array.isArray(config.groups) ? config.groups.length : 0;
+      if (groupCount > LIMITS.maxGroups) return { ok: false, reason: "too_many_groups" }; // never truncate silently
+      var zeros = [];
+      for (var zi = 0; zi < (groupCount || 2); zi++) zeros.push(0);
+      var n = normalize({ gameId: id, config: config, scores: zeros, round: {} }, null, t);
       if (n.error) return { ok: false, reason: n.error };
       var r = writeRec(KEYS.active, n.session, LIMITS.maxActiveBytes);
       return r.ok ? { ok: true, gameId: id } : r;

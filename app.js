@@ -175,6 +175,15 @@
       selectionArmed = true;
       if (window.MuzikaAnalytics) window.MuzikaAnalytics.songSelected(songKey(song));
     }
+    if (!retry) {
+      // MZ-225: explicit local signal for the optional game-mode layer (no ids/urls). A year counts as verified only when the catalog says so.
+      try {
+        window.dispatchEvent(new CustomEvent("muzika:songselected", { detail: {
+          auto: !!(opts && opts.auto), round: round,
+          meta: { eligible: true, title: song.title, artist: song.artist, year: typeof song.year === "number" ? song.year : undefined, yearVerified: song.yearVerified === true }
+        } }));
+      } catch (e) { /* the optional layer never blocks playback */ }
+    }
     els.ytLink.href = "https://www.youtube.com/results?search_query=" +
       encodeURIComponent(song.artist + " " + song.title);
     showRevealed(song); // המארח רואה את השיר גם כשהאודיו עדיין ממתין
@@ -371,8 +380,15 @@
     return !!(window.MuzikaChallenge && window.MuzikaChallenge.isChallenge);
   }
 
+  // MZ-225: optional game-mode / event-pack restriction (a predicate from score.js). Null = no restriction.
+  var poolFilter = null;
+  var holdAuto = false; // MZ-225: a resumable session is waiting for the user's choice - never start audio on load
+
   function activePool() {
     var pool = challengePool();
+    if (poolFilter) {
+      try { pool = pool.filter(poolFilter); } catch (e) { poolFilter = null; }
+    }
     // באתגר פעיל ההיסטוריה האישית לא משפיעה על הבחירה, כדי שפרופילים שקולים יקבלו אותו רצף.
     if (challengeActive()) return pool;
     var recent = loadRecent();
@@ -599,6 +615,7 @@
     if (window.MuzikaAnalytics) window.MuzikaAnalytics.songFailed(); // אירוע playing מאוחר של המאגר הקודם לא נספר
     refreshRound();
     if (opts && opts.silent) return; // lang.js יזום showError בעצמו
+    if (holdAuto) return; // MZ-225: resume prompt pending - no audio before the user chooses
     if (awaitingStart) return; // ביקור ראשון: לא מנגנים לפני לחיצה מכוונת (אין ניגון מאחורי המסך)
     pickAndPlay();
   }
@@ -612,6 +629,16 @@
       if (opts && opts.langFailed) showMessage("langOffline", "langOfflineHint");
     },
     getPlayState: function () { return playState; },
+    getActiveRound: function () { return activeRound; },
+    getCurrentSongMeta: function () {
+      return current ? { eligible: true, title: current.title, artist: current.artist, year: typeof current.year === "number" ? current.year : undefined, yearVerified: current.yearVerified === true } : null;
+    },
+    setPoolFilter: function (fn) { poolFilter = typeof fn === "function" ? fn : null; pendingNext = null; },
+    holdAutoStart: function (on) { holdAuto = !!on; },
+    // Explicit user action (e.g. "new game" in the resume banner): start a round now if nothing is playing.
+    playNow: function () { if (songsLoaded && !current && !awaitingStart) pickAndPlay(); },
+    // Eligible, non-hidden songs of the current language (for pack planning). Copies of the records, never mutated.
+    getPlayableSongs: function () { return challengePool().slice(); },
     getChallengeConfig: function () {
       return { pool: challengePool().length, decade: decadeStart, newMode: newMode };
     },

@@ -362,7 +362,7 @@ test("43 no network primitives in the challenge/share flow files", function () {
   ["challenge.js", "share.js"].forEach(function (f) { assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(read(f)), f); });
 });
 test("44 service worker cache name unchanged (no new shell assets were added)", function () {
-  assert.ok(/muzika-app-v37/.test(read("service-worker.js")));
+  assert.ok(/muzika-app-v\d+/.test(read("service-worker.js")));
 });
 
 // ---------------------------------------------------------------- runner

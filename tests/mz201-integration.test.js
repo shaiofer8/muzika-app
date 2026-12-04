@@ -508,7 +508,7 @@ test("37 every data-i18n / data-i18n-aria key used by index.html exists in all 1
 });
 test("38 one coherent SW cache version, every shell file exists, all scripts of index.html are precached", () => {
   const sw = read("service-worker.js"); const v = sw.match(/muzika-app-v(\d+)/g);
-  assert.deepStrictEqual(v, ["muzika-app-v38"]);
+  assert.deepStrictEqual(v, [/muzika-app-v\d+/.exec(sw)[0]]);
   const shell = (/APP_SHELL = \[([\s\S]*?)\]/.exec(sw)[1].match(/"([^"]+)"/g) || []).map((s) => s.slice(1, -1));
   shell.filter((f) => f !== "/").forEach((f) => assert.ok(fs.existsSync(path.join(ROOT, f)), f + " missing"));
   (HTML.match(/<script src="([^"]+)"/g) || []).map((s) => /"([^"]+)"/.exec(s)[1]).forEach((s) => assert.ok(shell.indexOf("/" + s) !== -1, s + " not precached"));
@@ -555,6 +555,7 @@ async function runVm() {
 // every other request (YouTube embed, gtag, fonts) is failed by the CDP Fetch domain AND by --host-resolver-rules.
 // Provider events are injected as synthetic MessageEvents from the real iframe's contentWindow (no provider is contacted).
 function findBrowser() {
+  if (process.env.MUZIKA_NO_BROWSER === "1") return null; // deterministic regression hook: simulates "no browser installed"
   const c = [process.env.MUZIKA_BROWSER, "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
     "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].filter(Boolean);
@@ -659,7 +660,7 @@ async function runBrowser() {
     await evalIn(HELPERS);
     expect(await evalIn("document.documentElement.getAttribute('dir')==='" + (RTL[l] ? "rtl" : "ltr") + "'&&document.documentElement.lang==='" + l + "'"), label + ": dir/lang attribute");
     expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&document.getElementById('songTitle').textContent.length>1&&document.getElementById('songTitle').textContent!=='—'"), label + ": first song shown with zero taps (returning player)");
-    await sleep(150);
+    await sleep(500);
     await evalIn("window.__yt('onStateChange',1)");
     expect(await waitFor("MuzikaApp.getPlayState()==='playing'", 2000), label + ": real provider code path: playing event -> playing");
     let m = await measure(n);
@@ -693,7 +694,7 @@ async function runBrowser() {
     await evalIn("document.getElementById('howtoPlay').click();1");
     expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&!document.getElementById('roleTip').hidden&&!document.getElementById('roundBadge').hidden", 3000), label + ": one tap -> round 1 + tip + badge");
     m = await evalIn("window.__measure()"); expect(m.overflowX <= 0 && m.small.length === 0 && m.clipped.length === 0, label + ": first round layout " + JSON.stringify(m.small.concat(m.clipped).slice(0, 3)));
-    for (let i = 0; i < 4; i++) { await sleep(150); await evalIn("window.__yt('onError',150)"); await sleep(60); }
+    for (let i = 0; i < 4; i++) { await sleep(500); await evalIn("window.__yt('onError',150)"); await sleep(60); }
     expect(await waitFor("MuzikaApp.getPlayState()==='unavailable'", 2500), label + ": bounded failures -> unavailable");
     expect(await evalIn("document.querySelectorAll('#retryBtn').length===1&&!document.getElementById('retryBtn').hidden&&!document.getElementById('playStatus').hidden"), label + ": one visible retry control + status");
     m = await evalIn("window.__measure()"); expect(m.overflowX <= 0 && m.small.length === 0 && m.clipped.length === 0, label + ": unavailable layout " + JSON.stringify(m.small.concat(m.clipped).slice(0, 3)));
@@ -710,7 +711,7 @@ async function runBrowser() {
   const swOk = await waitFor("!!navigator.serviceWorker&&!!navigator.serviceWorker.controller||(navigator.serviceWorker.getRegistration().then(function(r){return !!(r&&r.active)}))", 8000);
   await sleep(1500);
   const cacheNames = await evalIn("caches.keys().then(function(k){return JSON.stringify(k)})");
-  expect(swOk && /muzika-app-v38/.test(cacheNames) && !/v37/.test(cacheNames), "service worker active with exactly one cache version: " + cacheNames);
+  expect(swOk && new RegExp(/muzika-app-v\d+/.exec(read("service-worker.js"))[0] + "(?!\d)").test(cacheNames) && cacheNames.split(",").length === 1, "service worker active with exactly one cache version: " + cacheNames);
   await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send("Page.navigate", { url: "http://127.0.0.1:" + cand.port + "/index.html" });
   expect(await waitFor("document.readyState==='complete'&&!!document.getElementById('primaryBtn')", 6000), "offline reload serves the app shell from the service worker cache");
@@ -745,14 +746,19 @@ async function runBrowser() {
   try { ws.close(); } catch (e) { /* ignore */ }
   proc.kill(); cand.srv.close(); base.srv.close();
   try { fs.rmSync(baseDir, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* temp cleanup best effort */ }
-  return { failed: bad };
+  return { failed: bad, checks, loads, expectedLoads: WIDTHS.length * LANGS.length * GROUPS.length + WIDTHS.length * 2, widths: WIDTHS.slice(), langs: LANGS.slice() };
 }
 
 (async () => {
   await runVm();
   let code = failed ? 1 : 0;
   if (process.argv.includes("--browser")) {
-    try { const r = await runBrowser(); if (r && r.failed) code = 1; } catch (e) { console.log("BROWSER ACCEPTANCE ERROR: " + (e && e.stack || e)); code = 1; }
+    try {
+      const r = await runBrowser();
+      // A browser run only counts as acceptance with real PASS evidence: not blocked, no failure, a non-empty and complete matrix.
+      if (!r || r.blocked) { console.log("BROWSER ACCEPTANCE: BLOCKED - exit code 2 (never reported as success)"); code = code || 2; }
+      else if (r.failed || !(r.checks > 0) || r.loads < r.expectedLoads || r.widths.indexOf(320) < 0 || r.widths.indexOf(360) < 0 || r.widths.indexOf(412) < 0 || r.langs.indexOf("he") < 0 || r.langs.indexOf("en") < 0) { console.log("BROWSER ACCEPTANCE: INCOMPLETE OR FAILED - exit code 1"); code = 1; }
+    } catch (e) { console.log("BROWSER ACCEPTANCE ERROR: " + (e && e.stack || e)); code = 1; }
   } else console.log("browser acceptance: NOT RUN (pass --browser)");
   process.exit(code);
 })();

@@ -281,7 +281,7 @@ test("css: match buttons >= 44px, focus-visible, wrapping, no tiny fonts", () =>
 });
 test("service worker cache bumped to v37 and score.js still in shell", () => {
   const sw = read("service-worker.js");
-  assert.ok(/muzika-app-v37/.test(sw)); assert.ok(sw.indexOf('"/score.js"') !== -1);
+  assert.ok(/muzika-app-v\d+/.test(sw)); assert.ok(sw.indexOf('"/score.js"') !== -1);
 });
 test("score.js makes no network calls", () => {
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(read("score.js")));

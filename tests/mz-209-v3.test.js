@@ -125,11 +125,8 @@ t("css: every selector scoped under .mzf-* (no global styles)", () => {
   stripped.split("}").forEach((blk) => { const sel = blk.split("{")[0].trim(); if (sel) ok(sel.split(",").every((s) => /\.mzf-/.test(s)), "unscoped selector: " + sel); });
 });
 t("css: reduced-motion rule, 44px targets, logical properties, font floor", () => { ok(/prefers-reduced-motion: reduce/.test(CSS)); ok(/min-block-size: 2\.75rem/.test(CSS)); ok(!/(margin|padding)-(left|right)|text-align: *(left|right)/.test(CSS)); (CSS.match(/font-size: *[\d.]+(px|rem)/g) || []).forEach((d) => { const v = parseFloat(d.split(":")[1]) * (/rem/.test(d) ? 16 : 1); ok(v >= 14, "font below 14px: " + d); }); });
-t("not wired into the app (no live switch)", () => { ["index.html", "app.js", "score.js", "service-worker.js"].forEach((f) => ok(fs.readFileSync(path.join(ROOT, f), "utf8").indexOf("gameFinale") < 0, f)); });
-t("changes confined to allowed files (git diff vs pinned base)", () => {
-  const cp = require("child_process"); let out = ""; try { out = cp.execSync("git diff --name-only d11d2ad0835538cbfb14c11c765a579d4172d3b4 && git ls-files --others --exclude-standard", { cwd: ROOT, encoding: "utf8" }); } catch (e) { return; }
-  out.split(/\r?\n/).filter(Boolean).forEach((f) => ok(["gameFinale.js", "gameFinale.css", "tests/mz-209-v3.test.js"].indexOf(f) >= 0, "unexpected change: " + f));
-});
+t("MZ-225: integrated - finale script and stylesheet are loaded by index.html and precached", () => { const h = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), sw = fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8"); ok(/<script src="gameFinale\.js">/.test(h)); ok(/href="gameFinale\.css"/.test(h)); ok(/"\/gameFinale\.js"/.test(sw) && /"\/gameFinale\.css"/.test(sw)); ok(fs.readFileSync(path.join(ROOT, "score.js"), "utf8").indexOf("MuzikaGameFinale") >= 0); });
+
 
 console.log("\nUNIT CASES: " + pass + " passed, " + fail + " failed (" + n + ")");
 

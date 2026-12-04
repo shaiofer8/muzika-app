@@ -44,11 +44,25 @@ t("unknown mode string falls back to classic; bad lang -> null", () => { const {
 t("opaque versioned config kept when valid and small", () => { const { s } = mk(); s.save(sess({ config: { opaque: { version: 2, data: { target: 5, flag: true } } } })); assert.deepStrictEqual(s.load().session.config.opaque, { version: 2, data: { target: 5, flag: true } }); });
 t("opaque config with forbidden key or oversize is dropped whole", () => { const { s } = mk(); s.save(sess({ config: { opaque: { version: 1, data: { songId: "x" } } } })); assert.strictEqual(s.load().session.config.opaque, null); const big = {}; for (let i = 0; i < 16; i++) big["k" + i] = "x".repeat(39); s.save(sess({ rev: 5, config: { opaque: { version: 1, data: big } } })); assert.strictEqual(s.load().session.config.opaque, null); });
 t("opaque without integer version rejected", () => { const { s } = mk(); s.save(sess({ config: { opaque: { data: { a: 1 } } } })); assert.strictEqual(s.load().session.config.opaque, null); });
-t("scores validated: negative, float, NaN, string, too many teams, empty rejected", () => { const { s } = mk(); [[-1], [1.5], [NaN], ["3"], [1, 2, 3, 4, 5, 6, 7, 8, 9], [], null, [LIMITS.maxScore + 1]].forEach((sc) => assert.strictEqual(s.save(sess({ scores: sc })).reason, "invalid_scores")); });
+t("scores validated: negative, float, NaN, string, too many teams, empty rejected", () => { const { s } = mk(); [[-1], [1.5], [NaN], ["3"], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [], null, [LIMITS.maxScore + 1]].forEach((sc) => assert.strictEqual(s.save(sess({ scores: sc })).reason, "invalid_scores")); });
 t("scores at bound accepted", () => { const { s } = mk(); assert(s.save(sess({ scores: [LIMITS.maxScore, 0] })).ok); });
 t("non-object session rejected, nothing written", () => { const { s, st } = mk(); assert.strictEqual(s.save(null).reason, "invalid_session"); assert.strictEqual(st.writes, 0); });
 t("round numbers clamped, garbage -> 0", () => { const { s } = mk(); s.save(sess({ round: { index: -5, total: 1e9, target: "x" } })); const r = s.load().session.round; assert.deepStrictEqual(r, { index: 0, total: 9999, target: 0 }); });
-t("max 8 groups, names capped at 24 chars", () => { const { s } = mk(); s.save(sess({ config: { groups: new Array(12).fill({ name: "a".repeat(30), custom: true }) } })); const g = s.load().session.config.groups; assert.strictEqual(g.length, 8); assert(g.every((x) => x.name === null)); });
+t("MZ-225: startNew sizes zero scores to configured group count (1/2/6/8/12), >12 rejected, failed write keeps prior record", () => {
+  [1, 2, 6, 8, 12].forEach((n) => {
+    const { s } = mk(); const groups = []; for (let i = 0; i < n; i++) groups.push({ name: null, custom: false });
+    assert.strictEqual(s.startNew({ groups }).ok, true);
+    const r = s.load(); assert.strictEqual(r.session.scores.length, n); assert(r.session.scores.every((x) => x === 0)); assert.strictEqual(r.session.config.groups.length, n);
+  });
+  const { s } = mk(); assert.strictEqual(s.startNew({ groups: new Array(13).fill({ name: null, custom: false }) }).reason, "too_many_groups");
+  assert.strictEqual(s.startNew({}).ok, true); assert.strictEqual(s.load().session.scores.length, 2);
+  const st = mem(); const m2 = SS.create({ storage: st, now: clock }); m2.save(sess({ scores: [5, 6] }));
+  const failing = Object.assign(Object.create(st), { getItem: (k) => st.getItem(k), setItem: () => { const e = new Error("q"); e.name = "QuotaExceededError"; throw e; }, removeItem: (k) => st.removeItem(k) });
+  const m3 = SS.create({ storage: failing, now: clock });
+  assert.strictEqual(m3.startNew({ groups: [{}, {}, {}] }).ok, false);
+  assert.deepStrictEqual(m2.load().session.scores, [5, 6]);
+});
+t("max 12 groups (matches score.js), names capped at 24 chars", () => { const { s } = mk(); s.save(sess({ config: { groups: new Array(13).fill({ name: "a".repeat(30), custom: true }) } })); const g = s.load().session.config.groups; assert.strictEqual(g.length, 12); assert(g.every((x) => x.name === null)); });
 t("duplicate save is a no-op write", () => { const { s, st } = mk(); s.save(sess()); const w = st.writes; const r = s.save(sess()); assert(r.ok && r.unchanged); assert.strictEqual(st.writes, w); });
 t("changed save bumps revision and writes", () => { const { s } = mk(); s.save(sess()); const r = s.save(sess({ scores: [4, 1] })); assert(r.ok && !r.unchanged && r.rev === 1); });
 t("stale (lower) revision rejected", () => { const { s } = mk(); s.save(sess({ rev: 7 })); assert.strictEqual(s.save(sess({ rev: 3, scores: [9, 9] })).reason, "stale_rev"); assert.deepStrictEqual(s.load().session.scores, [3, 1]); });
@@ -92,7 +106,7 @@ t("two tabs saving same game: later rev wins, no stale overwrite", () => { const
 t("no gameId supplied -> generated id is stable across later saves", () => { const { s } = mk(); const a = s.save({ config: CFG, scores: [0, 0] }); const b = s.save({ config: CFG, scores: [1, 0] }); assert.strictEqual(a.gameId, b.gameId); assert(/^[A-Za-z0-9_-]{6,40}$/.test(a.gameId)); });
 t("score.js state compatibility: scores array of score.js shape stores/loads untouched", () => { const { s } = mk(); const scoreState = JSON.parse('{"teamCount":3,"scores":[2,0,5],"names":["a","b","c"],"customNames":[true,false,false],"target":10,"rounds":3}'); s.save({ gameId: "game-0100", config: { groups: scoreState.names.map((nm, i) => ({ name: nm, custom: scoreState.customNames[i] })) }, scores: scoreState.scores, round: { index: scoreState.rounds, target: scoreState.target } }); const r = s.load().session; assert.deepStrictEqual(r.scores, [2, 0, 5]); assert.strictEqual(r.round.target, 10); });
 t("static: module has no network/DOM/analytics/global-storage usage", () => { assert(!/\bfetch\s*\(|XMLHttpRequest|require\(|document\.|window\.|navigator\.|localStorage|sessionStorage|gtag|Date\.now|new Date|Math\.random/.test(SRC.replace(/\/\/.*$/gm, ""))); });
-t("static: existing app files untouched (git diff vs HEAD for app.js/score.js/service-worker.js)", () => { const cp = require("child_process"); let out = ""; try { out = cp.execSync("git diff --name-only HEAD -- app.js score.js service-worker.js", { cwd: ROOT }).toString(); } catch (e) { return; } assert.strictEqual(out.trim(), ""); });
+t("MZ-225: integrated - sessionStore.js is loaded by index.html and precached", () => { assert.ok(/<script src="sessionStore\.js">/.test(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"))); assert.ok(/"\/sessionStore\.js"/.test(fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8"))); });
 
 t("torn replacement of a saved game restores prior exact bytes", () => {
   const {s,st}=mk(); assert(s.save(sess()).ok); const old=st.d[KEYS.active]; st.failNext=1;
