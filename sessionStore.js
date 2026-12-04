@@ -164,20 +164,34 @@
       if (payload === null || typeof payload !== "object") return { state: "corrupt" };
       return { state: "ok", payload: payload };
     }
-    // write with read-back verification; on failure removes the half-written value.
+    // Atomic browser storage preserves the previous value when setItem throws.
+    // Never delete it on quota/permission/readback failures. A non-atomic adapter
+    // may leave an identifiable prefix of our write: attempt a bounded repair
+    // only if that exact damaged value is still present. No cross-tab CAS is
+    // available, so unrelated/concurrent values are left untouched.
     function writeRec(key, payload, maxBytes) {
       if (!hasStorage()) return { ok: false, reason: "storage_unavailable" };
       var p = JSON.stringify(payload);
       if (p.length > maxBytes) return { ok: false, reason: "too_large" };
       var raw = JSON.stringify({ v: SCHEMA, sum: fnv(p), p: p });
-      try {
-        storage.setItem(key, raw);
-        if (storage.getItem(key) !== raw) { try { storage.removeItem(key); } catch (e2) {} return { ok: false, reason: "verify_failed" }; }
-      } catch (e) {
-        try { storage.removeItem(key); } catch (e3) {}
-        return { ok: false, reason: isQuota(e) ? "quota_exceeded" : "storage_unavailable" };
+      var before, observed;
+      try { before = storage.getItem(key); }
+      catch (e) { return { ok: false, reason: "storage_unavailable" }; }
+      try { storage.setItem(key, raw); }
+      catch (e) { return { ok: false, reason: isQuota(e) ? "quota_exceeded" : "storage_unavailable" }; }
+      try { observed = storage.getItem(key); }
+      catch (e) { return { ok: false, reason: "storage_unavailable" }; }
+      if (observed === raw) return { ok: true };
+      if (observed !== before && typeof observed === "string" &&
+          observed.length < raw.length && raw.indexOf(observed) === 0) {
+        try {
+          if (storage.getItem(key) === observed) {
+            if (before === null || before === undefined) storage.removeItem(key);
+            else storage.setItem(key, before);
+          }
+        } catch (e) { /* best effort only; caller receives verify_failed */ }
       }
-      return { ok: true };
+      return { ok: false, reason: "verify_failed" };
     }
     function remove(key) {
       if (!hasStorage()) return false;
@@ -266,10 +280,15 @@
     function startNew(config) {
       var cur = readRec(KEYS.active);
       if (cur.state === "unavailable") return { ok: false, reason: "storage_unavailable" };
-      remove(KEYS.active);
       var id = newId(nowMs() || 0);
-      if (config === undefined) return { ok: true, gameId: id };
-      var r = save({ gameId: id, config: config, scores: [0, 0], round: {} });
+      if (config === undefined) return remove(KEYS.active) ?
+        { ok: true, gameId: id } : { ok: false, reason: "storage_unavailable" };
+      // Replace the previous record only after the new game is valid and saved.
+      var t = nowMs();
+      if (t === null) return { ok: false, reason: "invalid_clock" };
+      var n = normalize({ gameId: id, config: config, scores: [0, 0], round: {} }, null, t);
+      if (n.error) return { ok: false, reason: n.error };
+      var r = writeRec(KEYS.active, n.session, LIMITS.maxActiveBytes);
       return r.ok ? { ok: true, gameId: id } : r;
     }
 
