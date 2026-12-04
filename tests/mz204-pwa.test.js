@@ -24,14 +24,14 @@ function test(name, fn) { queue.push({ name, fn }); }
 // ---------------------------------------------------------------- mocked ServiceWorker global scope
 function makeWorld(opts) {
   opts = opts || {};
-  const stores = new Map(); // cacheName -> Map(url -> Response)
+  const stores = opts.stores || new Map(); // cacheName -> Map(url -> Response)
   (opts.caches || []).forEach((n) => stores.set(n, new Map()));
   const absolute = (u) => new URL(typeof u === "string" ? u : u.url, ORIGIN).href;
   const netLog = [];
   const world = { stores, netLog, listeners: {}, online: true, routes: {}, calls: { skipWaiting: 0, claim: 0 } };
   function cacheObj(map) {
     return {
-      put: async (req, res) => { map.set(absolute(req), res); },
+      put: async (req, res) => { if (world.beforePut) await world.beforePut(absolute(req)); map.set(absolute(req), res); },
       match: async (req, o) => {
         const key = absolute(req);
         if (map.has(key)) return map.get(key).clone();
@@ -65,7 +65,7 @@ function makeWorld(opts) {
     clients: { claim: () => { world.calls.claim++; return Promise.resolve(); } },
   };
   const ctx = vm.createContext({ self, caches: cachesApi, fetch: fetchMock, Request: Req, Response, URL, Promise, console });
-  vm.runInContext(SW_SRC, ctx);
+  vm.runInContext(opts.source || SW_SRC, ctx);
   world.install = () => { let p; world.listeners.install({ waitUntil: (x) => { p = x; } }); return p; };
   world.activate = () => { let p; world.listeners.activate({ waitUntil: (x) => { p = x; } }); return p; };
   // returns {handled, response}
@@ -138,9 +138,9 @@ test("12 cache hit: served from cache, zero network", async () => {
   const w = makeWorld(); await w.install(); w.netLog.length = 0;
   const r = await w.fetch("/style.css"); assert.strictEqual(await r.response.text(), "body:/style.css"); assert.strictEqual(w.netLog.length, 0);
 });
-test("13 cache miss for a handled path (cache evicted) falls back to the network", async () => {
+test("13 controlled shell miss fails closed, not mixed with newer network bytes", async () => {
   const w = makeWorld(); w.stores.set(CUR, new Map()); const r = await w.fetch("/app.js");
-  assert.strictEqual(await r.response.text(), "body:/app.js"); assert.strictEqual(w.netLog.length, 1);
+  assert.strictEqual(r.response.status, 503); assert.strictEqual(w.netLog.length, 0);
 });
 test("14 offline + no cache + handled asset: explicit 503 response, never undefined", async () => {
   const w = makeWorld(); w.stores.set(CUR, new Map()); w.online = false;
@@ -154,9 +154,9 @@ test("16 offline navigation with a challenge/query URL still opens the shell", a
   const w = makeWorld(); await w.install(); w.online = false;
   const r = await w.fetch("/index.html?c=abc&lang=en", { mode: "navigate" }); assert.strictEqual(await r.response.text(), "body:/index.html");
 });
-test("17 offline navigation to an unknown path falls back to index.html (shell), not a browser error", async () => {
+test("17 unrelated navigation is not intercepted by the app shell", async () => {
   const w = makeWorld(); await w.install(); w.online = false;
-  const r = await w.fetch("/some/deep/link", { mode: "navigate" }); assert.strictEqual(await r.response.text(), "body:/index.html");
+  const r = await w.fetch("/some/deep/link", { mode: "navigate" }); assert.strictEqual(r.handled, false);
 });
 test("18 offline navigation with NO cache: explicit offline 503 page, not undefined", async () => {
   const w = makeWorld(); w.online = false;
@@ -363,9 +363,9 @@ test("52 navigation with a query is served from the cached index and the request
   const r = await w.fetch("/?utm_source=x&lang=ja", { mode: "navigate" }); assert.ok(r.handled); assert.strictEqual(r.response.status, 200); assert.strictEqual(w.netLog.length, 0);
   assert.ok(/ignoreSearch: true/.test(SW_SRC) && !/handleNavigation[\s\S]{0,200}canonicalKey/.test(SW_SRC));
 });
-test("53 navigation with the shell evicted keeps its full query string on the network request", async () => {
+test("53 navigation with the shell evicted fails closed rather than loading mixed versions", async () => {
   const w = makeWorld(); await w.install(); w.stores.get(CUR).clear(); w.netLog.length = 0;
-  await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.deepStrictEqual(w.netLog, [ORIGIN + "/?a=1&b=2"]);
+  const r = await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.strictEqual(r.response.status, 503); assert.deepStrictEqual(w.netLog, []);
 });
 test("54 unrelated caches are untouched by shell and language-pack requests", async () => {
   const w = makeWorld({ caches: ["sofrim-yamim-v3", "other"] }); await w.install(); await w.activate();
@@ -392,6 +392,51 @@ test("58 unknown paths with harmless queries are not intercepted (music/provider
   for (const u of ["/audio/x.mp3?v=1", "/api/search?q=a", "/songs/he.json?v=1", "/app.js.map"]) assert.strictEqual((await w.fetch(u)).handled, false, u);
 });
 test("59 stable-key policy is documented in code comments", () => { assert.ok(/STABLE-KEY POLICY \(MZ-222\)/.test(SW_SRC)); });
+
+
+test("60 two worker versions share storage without rewriting the active shell", async () => {
+  const oldName = "muzika-app-v38";
+  const old = makeWorld({ source: SW_SRC.replace(CUR, oldName) });
+  old.routes["/app.js"] = "old-app"; await old.install();
+  const next = makeWorld({ stores: old.stores });
+  next.routes["/app.js"] = "new-app"; await next.install();
+  assert.strictEqual(await (await old.fetch("/app.js")).response.text(), "old-app");
+  assert.strictEqual(await (await next.fetch("/app.js")).response.text(), "new-app");
+  await next.activate(); assert.ok(!next.stores.has(oldName));
+});
+test("61 failed install waits for delayed writes and preserves active cache", async () => {
+  const oldName = "muzika-app-v38";
+  const w = makeWorld(); await w.populate(oldName, "-OLD");
+  let finish, started; const latch = new Promise((r) => { finish = r; }); const began = new Promise((r) => { started = r; });
+  w.beforePut = async (u) => { if (u.endsWith("/style.css")) { started(); await latch; } };
+  w.routes["/app.js"] = 500;
+  let settled = false; const result = rejects(w.install()).then((r) => { settled = true; return r; });
+  await began; for (let i=0;i<8;i++) await Promise.resolve();
+  assert.strictEqual(settled, false); finish(); await result;
+  assert.ok(!w.stores.has(CUR)); assert.strictEqual(w.stores.get(oldName).size, SHELL.length);
+});
+test("62 malformed pack suffix and unrelated legal navigation are not intercepted", async () => {
+  const w = makeWorld(); await w.install();
+  for (const p of ["/songs/heXjs", "/songs/ja-js", "/songs/he.js.bak"]) assert.strictEqual((await w.fetch(p)).handled,false);
+  for (const p of ["/privacy-policy.html", "/terms.html", "/missing"]) assert.strictEqual((await w.fetch(p,{mode:"navigate"})).handled,false);
+});
+test("63 pack response waits for cache write; rejected write still returns online response", async () => {
+  const w = makeWorld(); await w.install();
+  let finish, started; const latch = new Promise((r) => { finish = r; }); const began = new Promise((r) => { started = r; });
+  w.beforePut = async (u) => { if (u.endsWith("/songs/ja.js")) { started(); await latch; } };
+  let settled = false; const p = w.fetch("/songs/ja.js").then((r)=>{settled=true;return r;});
+  await began; await Promise.resolve(); assert.strictEqual(settled,false); finish(); await p;
+  w.online=false; assert.strictEqual((await w.fetch("/songs/ja.js")).response.status,200);
+  w.online=true; w.beforePut=async (u)=>{if(u.endsWith("/songs/ko.js"))throw new Error("quota");};
+  assert.strictEqual((await w.fetch("/songs/ko.js")).response.status,200);
+  w.online=false; assert.strictEqual((await w.fetch("/songs/ko.js")).response.status,503);
+});
+test("64 precached default-language pack miss also fails closed", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN+"/songs/he.js"); w.netLog.length=0;
+  assert.strictEqual((await w.fetch("/songs/he.js")).response.status,503);
+  assert.strictEqual((await w.fetch("/songs/he.js?untrusted=1")).response.status,400);
+  assert.strictEqual(w.netLog.length,0);
+});
 
 async function runMocked() {
   for (const t of queue) { try { await t.fn(); passed++; console.log("ok   - " + t.name); } catch (e) { failed++; console.log("FAIL - " + t.name + "\n       " + (e && e.stack || e).toString().split("\n").slice(0, 4).join("\n       ")); } }
@@ -533,7 +578,7 @@ async function runBrowser() {
 
 (async () => {
   await runMocked(); let code = failed ? 1 : 0;
-  if (process.argv.includes("--browser")) { try { const r = await runBrowser(); if (r && r.failed) code = 1; } catch (e) { console.log("BROWSER ACCEPTANCE ERROR: " + (e && e.stack || e)); code = 1; } }
+  if (process.argv.includes("--browser")) { try { const r = await runBrowser(); if (r && r.failed) code = 1; else if (r && r.blocked && code === 0) code = 2; } catch (e) { console.log("BROWSER ACCEPTANCE ERROR: " + (e && e.stack || e)); code = 1; } }
   else console.log("browser acceptance: NOT RUN (pass --browser)");
   process.exit(code);
 })();
