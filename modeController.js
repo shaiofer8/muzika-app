@@ -5,12 +5,13 @@
 (function () {
   "use strict";
   var G = window.MuzikaGameModes, A = window.MuzikaGameModesAdapter, P = window.MuzikaEventPacks, S = window.MuzikaSessionStore;
+  var F = window.MuzikaGameFinale; // MZ-209 finale card + opt-in local achievements
   var $ = function (id) { return document.getElementById(id); };
   var els = {
     mode: $("gameModeSelect"), timerRow: $("timerRow"), timer: $("timerSelect"), pack: $("eventPackSelect"),
     packStatus: $("packStatus"), status: $("modeStatus"), resume: $("resumeBanner"), resumeYes: $("resumeYes"),
     resumeNew: $("resumeNew"), historyOptIn: $("historyOptIn"), historyList: $("historyList"), historyClear: $("historyClear"),
-    historyEmpty: $("historyEmpty")
+    historyEmpty: $("historyEmpty"), finale: $("finaleSlot")
   };
   if (!els.mode || !G || !A) return; // markup or modules missing: classic game only
 
@@ -273,11 +274,50 @@
   }
   var matchClosed = false; // the finished match was summarised; nothing to resume until a new match starts
   function completeMatch(outcome) {
-    if (!store || matchClosed) return;
-    persist();
-    store.complete({ outcome: outcome });
+    if (matchClosed) return;
+    if (store) { persist(); store.complete({ outcome: outcome }); }
     matchClosed = true;
+    if (outcome === "finished") showFinale();
     renderHistory();
+  }
+
+  // ------------------------------------------------------------------ finale (gameFinale.js): inline, dismissible card
+  var tracker = null, finaleCtl = null;
+  try { tracker = F ? F.createTracker({ storage: window.localStorage }) : null; } catch (e) { tracker = null; }
+  function hideFinale() {
+    if (finaleCtl) { finaleCtl.destroy(); finaleCtl = null; }
+    if (els.finale) { els.finale.innerHTML = ""; els.finale.hidden = true; }
+  }
+  function showFinale() {
+    var s = scoreState();
+    if (!F || !els.finale || !s) return;
+    hideFinale();
+    var groups = [];
+    for (var i = 0; i < s.teamCount; i++) groups.push({ name: s.names[i], score: s.scores[i] || 0 });
+    var summary = { id: "m" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), completed: true, groups: groups, completedAt: Date.now() };
+    var ach = null;
+    if (tracker && tracker.status().optIn) {
+      var rec = tracker.record(summary);
+      ach = { streak: rec.status.streak, unlocked: rec.newlyUnlocked };
+    }
+    var close = document.createElement("button");
+    close.type = "button"; close.className = "finale-close"; close.textContent = "×";
+    close.setAttribute("aria-label", t("tipDismiss"));
+    close.addEventListener("click", hideFinale);
+    els.finale.appendChild(close);
+    finaleCtl = F.render(els.finale, summary, {
+      lang: lang(), achievements: ach,
+      // Intents only: replay = an explicit rematch tap; share = the existing honest score-share flow.
+      onReplay: function () { hideFinale(); if (core()) core().requestRematch(function () { return true; }); },
+      onShare: function () {
+        hideFinale();
+        var open = $("scoreOpenBtn"), btn = $("shareScoreBtn");
+        if (open) open.click();
+        if (btn) btn.click();
+      }
+    });
+    if (!finaleCtl || !finaleCtl.ok) { hideFinale(); return; }
+    els.finale.hidden = false;
   }
   function persist() {
     var s = scoreState();
@@ -348,7 +388,7 @@
     startRound(d.round, d.song); persist();
   });
   window.addEventListener("muzika:playing", function (e) { if (e.detail) onPlaying(e.detail.round); });
-  window.addEventListener("muzika:matchrestart", function () { matchClosed = false; newAdapter(); persist(); });
+  window.addEventListener("muzika:matchrestart", function () { matchClosed = false; hideFinale(); newAdapter(); persist(); });
   window.addEventListener("muzika:matchcomplete", function () { completeMatch("finished"); });
   var lastTeams = teamCount();
   window.addEventListener("muzika:scorestate", function () {
@@ -364,8 +404,13 @@
     new MutationObserver(function () { fillModeSelect(); fillPackSelect(); render(); renderHistory(); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   }
-  if (els.historyOptIn) els.historyOptIn.addEventListener("change", function () { if (store) store.setHistoryOptIn(els.historyOptIn.checked); renderHistory(); });
-  if (els.historyClear) els.historyClear.addEventListener("click", function () { if (store) store.clearAll(); renderHistory(); });
+  // One local opt-in covers both the results history (sessionStore) and the finale achievements (gameFinale tracker).
+  if (els.historyOptIn) els.historyOptIn.addEventListener("change", function () {
+    if (store) store.setHistoryOptIn(els.historyOptIn.checked);
+    if (tracker) tracker.setOptIn(els.historyOptIn.checked);
+    renderHistory();
+  });
+  if (els.historyClear) els.historyClear.addEventListener("click", function () { if (store) store.clearAll(); if (tracker) tracker.clear(); renderHistory(); });
   if (els.resumeYes) els.resumeYes.addEventListener("click", function () { els.resume.hidden = true; });
   if (els.resumeNew) els.resumeNew.addEventListener("click", function () {
     els.resume.hidden = true;

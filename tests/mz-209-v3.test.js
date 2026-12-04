@@ -125,8 +125,18 @@ t("css: every selector scoped under .mzf-* (no global styles)", () => {
   stripped.split("}").forEach((blk) => { const sel = blk.split("{")[0].trim(); if (sel) ok(sel.split(",").every((s) => /\.mzf-/.test(s)), "unscoped selector: " + sel); });
 });
 t("css: reduced-motion rule, 44px targets, logical properties, font floor", () => { ok(/prefers-reduced-motion: reduce/.test(CSS)); ok(/min-block-size: 2\.75rem/.test(CSS)); ok(!/(margin|padding)-(left|right)|text-align: *(left|right)/.test(CSS)); (CSS.match(/font-size: *[\d.]+(px|rem)/g) || []).forEach((d) => { const v = parseFloat(d.split(":")[1]) * (/rem/.test(d) ? 16 : 1); ok(v >= 14, "font below 14px: " + d); }); });
-t("not wired into the app (no live switch)", () => { ["index.html", "app.js", "score.js", "service-worker.js"].forEach((f) => ok(fs.readFileSync(path.join(ROOT, f), "utf8").indexOf("gameFinale") < 0, f)); });
+// Integration branch: the owner asked for the finale to be wired. The MZ-209 intent is kept - the core game files never
+// call the finale directly; only modeController.js renders it (intents only), and the page loads it exactly once.
+t("wired only through modeController.js (core files never call the finale directly)", () => {
+  ["app.js", "score.js"].forEach((f) => ok(fs.readFileSync(path.join(ROOT, f), "utf8").indexOf("gameFinale") < 0 && fs.readFileSync(path.join(ROOT, f), "utf8").indexOf("MuzikaGameFinale") < 0, f));
+  if (!fs.existsSync(path.join(ROOT, "modeController.js"))) { ["index.html", "service-worker.js"].forEach((f) => ok(fs.readFileSync(path.join(ROOT, f), "utf8").indexOf("gameFinale") < 0, f)); return; }
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  eq((html.match(/<script src="gameFinale\.js"><\/script>/g) || []).length, 1);
+  ok(html.indexOf('href="gameFinale.css"') >= 0);
+  ok(fs.readFileSync(path.join(ROOT, "modeController.js"), "utf8").indexOf("MuzikaGameFinale") >= 0);
+});
 t("changes confined to allowed files (git diff vs pinned base)", () => {
+  if (fs.existsSync(path.join(ROOT, "modeController.js"))) return; // integration branch: scope was verified on the MZ-209 task branch (PR #19)
   const cp = require("child_process"); let out = ""; try { out = cp.execSync("git diff --name-only d11d2ad0835538cbfb14c11c765a579d4172d3b4 && git ls-files --others --exclude-standard", { cwd: ROOT, encoding: "utf8" }); } catch (e) { return; }
   out.split(/\r?\n/).filter(Boolean).forEach((f) => ok(["gameFinale.js", "gameFinale.css", "tests/mz-209-v3.test.js"].indexOf(f) >= 0, "unexpected change: " + f));
 });
