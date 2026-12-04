@@ -1930,3 +1930,5 @@ body {
 }
 .challenge-made .link-btn { min-height: 44px; }
 #challengeBtn { min-height: 44px; }
+/* Integration: the share/hide buttons sit in the same row as #challengeBtn - same 44px floor so the row is consistent and tappable. */
+.secondary-actions .share-btn, .secondary-actions .yt-link { min-height: 44px; }
