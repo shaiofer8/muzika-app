@@ -27,7 +27,30 @@ const APP_SHELL = [
 ];
 // Lazy language packs: cached only after the player actually opened that language
 // (at most one file per supported language, never bulk-precached).
-const SONG_PACK = /^\/songs\/[a-z]{2}\.js$/;
+const SUPPORTED_LANGS = ["he", "en", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "tr", "vi", "zh"];
+const SONG_PACK = new RegExp("^/songs/(" + SUPPORTED_LANGS.join("|") + ")\.js$");
+
+// STABLE-KEY POLICY (MZ-222). Cache keys for the shell and language packs are ALWAYS
+// origin + pathname, never the raw request URL, so a query string can neither miss the
+// version-matched shell nor create extra entries (one entry per supported language path).
+//  - harmless cache-busting query (only v/ver/version/cb/t/ts/_ with a short token value):
+//    ignored for the key; the canonical entry is served.
+//  - any other query on a SHELL file: rejected (400) - never fetched from the network, so an
+//    older controlled client can never pull a shell from a newer/mismatched deploy.
+//  - any other query on a language pack: passed straight to the network, never cached.
+//  - shell cache miss: plain request refetches itself; versioned request gets an honest 503 (no network).
+//  - navigations keep their query string untouched (the request is never rewritten).
+//  - paths outside the shell/supported packs, non-GET, Range and cross-origin are not intercepted.
+const HARMLESS_QUERY_KEYS = ["v", "ver", "version", "cb", "t", "ts", "_"];
+function queryKind(url) {
+  if (!url.search) return "none";
+  let ok = true;
+  url.searchParams.forEach((val, key) => {
+    if (HARMLESS_QUERY_KEYS.indexOf(key) === -1 || !/^[A-Za-z0-9._-]{1,32}$/.test(val)) ok = false;
+  });
+  return ok ? "harmless" : "unknown";
+}
+function canonicalKey(url) { return url.origin + url.pathname; }
 
 function offlineResponse() {
   return new Response("Offline - the app could not be loaded. Reconnect and reload.", {
@@ -78,13 +101,21 @@ function handleNavigation(request) {
 }
 
 function handleAsset(request, url) {
+  const isPack = SONG_PACK.test(url.pathname);
+  const kind = queryKind(url);
+  if (kind === "unknown") {
+    if (isPack) return fetch(request).catch(() => offlineResponse()); // pass through, never cached
+    return Promise.resolve(new Response("Bad request", { status: 400, headers: { "Cache-Control": "no-store" } }));
+  }
+  const key = canonicalKey(url);
   return caches.open(CACHE_NAME).then((cache) =>
-    cache.match(request).then((hit) => {
+    cache.match(key).then((hit) => {
       if (hit) return hit;
-      return fetch(request).then((res) => {
-        if (res && res.ok && res.type !== "opaque" && SONG_PACK.test(url.pathname)) {
-          cache.put(request, res.clone());
-        }
+      // evicted shell file: a plain request may refetch itself; a versioned (cache-busting) request
+      // must NOT, because it could pull a shell from a newer deploy into an older controlled client
+      if (!isPack && kind !== "none") return offlineResponse();
+      return fetch(new Request(key)).then((res) => {
+        if (res && res.ok && res.type !== "opaque" && isPack) cache.put(key, res.clone());
         return res;
       });
     })
