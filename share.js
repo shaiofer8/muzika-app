@@ -105,6 +105,7 @@
   var copyBtn = document.getElementById("shareFallbackCopy");
   var waBtn = document.getElementById("shareFallbackWa");
   var panelText = "";
+  var panelSource = "invite";
 
   function setTempLabel(text) {
     window.clearTimeout(resetTimer);
@@ -116,8 +117,9 @@
     }, 2200);
   }
 
-  function showFallback(text) {
+  function showFallback(text, source) {
     panelText = text;
+    panelSource = source || "invite";
     if (!panel) return;
     if (field) field.value = text;
     panel.hidden = false;
@@ -126,13 +128,13 @@
 
   if (copyBtn) copyBtn.addEventListener("click", function () {
     var clip = navigator.clipboard;
-    var done = function () { track("share_copied", { source: "invite", via: "manual_panel" }); copyBtn.textContent = t("shareCopied"); };
+    var done = function () { track("share_copied", { source: panelSource, via: "manual_panel" }); copyBtn.textContent = t("shareCopied"); };
     if (clip && clip.writeText) { try { Promise.resolve(clip.writeText(panelText)).then(done, function () { if (field) field.select(); }); } catch (e) { /* ignore */ } }
     else if (field) field.select();
   });
   // WhatsApp opens only from this deliberate click; the user still has to press send there.
   if (waBtn) waBtn.addEventListener("click", function () {
-    track("share_fallback_opened", { source: "invite", method: "whatsapp" });
+    track("share_fallback_opened", { source: panelSource, method: "whatsapp" });
     window.open(whatsappUrl(panelText), "_blank", "noopener");
   });
 
@@ -141,10 +143,39 @@
     inflight = true;
     if (panel) panel.hidden = true;
     var text = inviteText();
-    run({ source: "invite", text: text, title: t("title"), showFallback: showFallback }).then(function (outcome) {
+    run({ source: "invite", text: text, title: t("title"), showFallback: function (x) { showFallback(x, "invite"); } }).then(function (outcome) {
       inflight = false;
       if (outcome === "copied") setTempLabel(t("shareCopied"));
     }, function () { inflight = false; });
+  });
+
+  // ---- אתגר חדש (אופציונלי, מפורש): לחיצה אחת יוצרת קישור ומשתפת; כלום לא נשלח אוטומטית ----
+  var chBtn = document.getElementById("challengeBtn");
+  var chMade = document.getElementById("challengeMade");
+  var chStatus = document.getElementById("challengeStatus");
+  var chStart = document.getElementById("challengeStartBtn");
+  var chInflight = false;
+  if (chBtn) chBtn.addEventListener("click", function () {
+    if (chInflight) return;
+    var ch = window.MuzikaChallenge;
+    if (!ch || !ch.create) return;
+    chInflight = true;
+    if (panel) panel.hidden = true;
+    var cfg = (window.MuzikaApp && window.MuzikaApp.getChallengeConfig && window.MuzikaApp.getChallengeConfig()) || {};
+    var made = ch.create({ pool: cfg.pool, decade: cfg.decade, newMode: cfg.newMode });
+    track("challenge_created");
+    if (chMade) chMade.hidden = false;
+    if (chStatus) chStatus.textContent = t("challengeMade");
+    var text = challengeText(made.link);
+    run({ source: "challenge", text: text, title: t("title"), showFallback: function (x) { showFallback(x, "challenge"); } }).then(function (outcome) {
+      chInflight = false;
+      if (outcome === "copied" && chStatus) chStatus.textContent = t("shareCopied") + " " + t("challengeMade");
+    }, function () { chInflight = false; });
+  });
+  if (chStart) chStart.addEventListener("click", function () {
+    if (window.MuzikaApp && window.MuzikaApp.startChallenge && window.MuzikaApp.startChallenge()) {
+      if (chMade) chMade.hidden = true;
+    }
   });
 
   // lang.js מרענן אחרי החלפת שפה כדי שהתווית המוגנת לא תישאר בשפה הישנה.

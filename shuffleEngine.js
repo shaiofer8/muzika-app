@@ -93,25 +93,36 @@
     return typeof window.MuzikaRandom === "function" ? window.MuzikaRandom() : Math.random();
   }
 
+  // MZ-203: זהות יציבה של שיר — מזהה ההקלטה של ה-provider (case-sensitive), ובהיעדרו
+  // artist|title. אובייקטים שקולים (אחרי טעינה מחדש) מקבלים אותו מפתח; כיסויים
+  // (אותו אמן/שם, מזהה שונה) נשארים נבדלים.
+  function keyOf(song) {
+    if (!song) return "";
+    var id = song.providerTrackId || song.youtubeId;
+    if (typeof id === "string" && id) return "id:" + id;
+    return "at:" + song.artist + "|" + song.title;
+  }
+
+  var HISTORY_MAX = 50;    // חסם להיסטוריה (הכללים מסתכלים לכל היותר 2 אחורה)
+  var PLAYED_MAX = 5000;   // חסם גס ל-played בין מחזורים (מעבר מסננים/שפות)
+
   function create() {
-    var history = []; // כל השירים שאושרו בפועל (commit) מתחילת ה-Session, מהישן לחדש — לצורך אילוצי הגיוון הרך בלבד
-    var played = new Set(); // אילו שירים מהמחזור הנוכחי כבר נוגנו — זו החסימה הקשה של CAP-5
+    var history = []; // שירים שאושרו (commit), מהישן לחדש, חסום ל-HISTORY_MAX
+    var played = new Set(); // מפתחות שנוגנו במחזור הנוכחי — החסימה הקשה של CAP-5
+    var version = 0;  // עולה בכל commit/reset; מבטל את מטמון ה"הצצה"
+    var peeked = null; // { sig, version, key, song } — הצצה חוזרת על אותו מאגר לא צורכת אקראיות
 
-    function pick(pool) {
-      if (!pool || !pool.length) return null;
+    function lastKey() { return history.length ? keyOf(history[history.length - 1]) : null; }
 
-      var unplayed = pool.filter(function (song) { return !played.has(song); });
-
-      // כל שירי המאגר הנוכחי כבר נוגנו במחזור הזה — מחזור מלא הסתיים.
-      // מתחילים מחזור חדש (איפוס played), אבל עדיין לא מרשים לחזור מיידית
-      // על השיר שרץ הרגע (CAP-1 נשאר בתוקף גם בגבול בין מחזורים).
+    // טהור: לא משנה history/played. מחזור מלא => מחזור "וירטואלי" שבו רק השיר האחרון חסום;
+    // האיפוס בפועל קורה ב-commit של שיר שכבר נוגן.
+    function choose(pool) {
+      var unplayed = pool.filter(function (song) { return !played.has(keyOf(song)); });
       if (!unplayed.length) {
-        played = new Set();
-        var last = history.length ? history[history.length - 1] : null;
-        unplayed = pool.filter(function (song) { return song !== last; });
-        if (!unplayed.length) unplayed = pool.slice(); // מאגר של שיר בודד — אין חלופה
+        var lk = lastKey();
+        unplayed = pool.filter(function (song) { return keyOf(song) !== lk; });
+        if (!unplayed.length) unplayed = pool.slice(); // שיר בודד — אין חלופה
       }
-
       if (unplayed.length === 1) return unplayed[0];
 
       for (var r = 0; r < RULE_SETS.length; r++) {
@@ -120,28 +131,47 @@
         });
         if (candidates.length) return candidates[Math.floor(rand() * candidates.length)];
       }
-
-      // גיבוי אחרון (לא אמור להגיע לכאן כי RULE_SETS[last] = {} תמיד מספק
-      // תוצאה) — בחירה רנדומלית מתוך מה שלא נוגן.
       return unplayed[Math.floor(rand() * unplayed.length)];
     }
 
+    function pick(pool) {
+      if (!Array.isArray(pool) || !pool.length) return null;
+      var clean = pool.filter(function (s) { return s && typeof s === "object"; });
+      if (!clean.length) return null;
+      var sig = clean.map(keyOf).join("\n");
+      if (peeked && peeked.version === version && peeked.sig === sig) return peeked.song;
+      var song = choose(clean);
+      peeked = { sig: sig, version: version, song: song };
+      return song;
+    }
+
     return {
-      // הצצה בלבד — לא נרשם בהיסטוריה עד commit(). משמש גם לבחירה בפועל
-      // (app.js קורא pick() ואז commit() על מה שבאמת הופעל) וגם ל-preload
-      // (app.js קורא pick() על ה"שיר הבא" הצפוי בלי להתחייב אליו עדיין).
+      // הצצה בלבד: אין שינוי מצב (history/played), וקריאות חוזרות על אותו מאגר מחזירות אותו שיר.
       pick: pick,
       commit: function (song) {
         if (!song) return;
+        var k = keyOf(song);
+        // שיר שכבר נוגן נבחר רק כשהמחזור הסתיים => מתחילים מחזור חדש.
+        if (played.has(k)) played = new Set();
         history.push(song);
-        played.add(song);
+        if (history.length > HISTORY_MAX) history.splice(0, history.length - HISTORY_MAX);
+        played.add(k);
+        if (played.size > PLAYED_MAX) {
+          var drop = played.size - PLAYED_MAX;
+          played.forEach(function (key) { if (drop > 0) { played.delete(key); drop--; } });
+        }
+        version++;
+        peeked = null;
       },
       reset: function () {
         history = [];
         played = new Set();
-      }
+        version++;
+        peeked = null;
+      },
+      size: function () { return { history: history.length, played: played.size }; }
     };
   }
 
-  window.MuzikaShuffleEngine = { create: create };
+  window.MuzikaShuffleEngine = { create: create, keyOf: keyOf };
 })();
