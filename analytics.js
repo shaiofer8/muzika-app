@@ -43,14 +43,20 @@
     team_point: { source: "s", teams: "n" },
     // sharing (MZ-102 outcomes). None of these claims delivery: "native_resolved" only means the OS share
     // sheet promise resolved, and "fallback_opened" only means the user deliberately opened WhatsApp.
-    share_clicked: { source: ["invite", "score"] },
-    share_native_resolved: { source: ["invite", "score"] },
-    share_cancelled: { source: ["invite", "score"] },
-    share_native_failed: { source: ["invite", "score"] },
-    share_copied: { source: ["invite", "score"], via: ["manual_panel"] },
-    share_copy_failed: { source: ["invite", "score"] },
-    share_fallback_shown: { source: ["invite", "score"], reason: ["no_native", "native_failed", "clipboard_rejected"] },
-    share_fallback_opened: { source: ["invite", "score"], method: ["whatsapp"] },
+    share_clicked: { source: ["invite", "score", "challenge"] },
+    share_native_resolved: { source: ["invite", "score", "challenge"] },
+    share_cancelled: { source: ["invite", "score", "challenge"] },
+    share_native_failed: { source: ["invite", "score", "challenge"] },
+    share_copied: { source: ["invite", "score", "challenge"], via: ["manual_panel"] },
+    share_copy_failed: { source: ["invite", "score", "challenge"] },
+    share_fallback_shown: { source: ["invite", "score", "challenge"], reason: ["no_native", "native_failed", "clipboard_rejected"] },
+    share_fallback_opened: { source: ["invite", "score", "challenge"], method: ["whatsapp"] },
+    // challenge funnel (MZ-205): intent (created/started/exit) is separate from results (link opened).
+    // No seed, language, pool size, names, scores or song data are ever sent.
+    challenge_created: {},
+    challenge_started: { role: ["sender"] },
+    challenge_link_opened: { same_setup: ["yes", "no"] },
+    challenge_exit_normal: {},
     // playback recovery (MZ-103)
     playback_retry: { state: ["retry", "offline", "unavailable", "loading", "playing", "idle", "empty"] },
     playback_stalled: { reason: ["no-load", "no-start"], attempt: "n" },

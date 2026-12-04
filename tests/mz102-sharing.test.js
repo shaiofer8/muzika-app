@@ -269,9 +269,9 @@ test("desktop sim: no native share, clipboard ok -> 1 action to a valid invitati
 });
 
 // ---- score result sharing ----
-test("score share native: challenge link has only seed/lang/v, card attached", async function () {
+test("score share native: active challenge link has only seed/lang/v (+bounded public setup), card attached", async function () {
   var p;
-  var e = langMod(boot({ share: function (x) { p = x; return Promise.resolve(); }, canShare: function () { return true; } }));
+  var e = langMod(boot({ search: "?seed=4242&lang=en&v=1", share: function (x) { p = x; return Promise.resolve(); }, canShare: function () { return true; } }));
   await e.win.MuzikaScore.share();
   assert.deepStrictEqual(names(e), ["share_clicked", "share_native_resolved"]);
   assert.strictEqual(e.events[0].params.source, "score");
