@@ -267,6 +267,9 @@
       state.names[idx] = name.value;
       state.customNames[idx] = true;
       saveState();
+      var label = name.value.trim() || defaultName(idx);
+      minus.setAttribute("aria-label", t("teamMinusAriaPrefix") + " " + label);
+      plus.setAttribute("aria-label", t("teamPlusAriaPrefix") + " " + label);
     });
     name.addEventListener("blur", function () {
       // אם השם נשאר ריק, חוזרים לברירת המחדל במקום להציג תווית ריקה.
@@ -286,7 +289,7 @@
     minus.type = "button";
     minus.className = "score-btn minus";
     minus.textContent = "−";
-    minus.setAttribute("aria-label", t("teamMinusAriaPrefix") + " " + (idx + 1));
+    minus.setAttribute("aria-label", t("teamMinusAriaPrefix") + " " + state.names[idx]);
     minus.addEventListener("click", function () { changeScore(idx, -1); });
 
     var value = document.createElement("span");
@@ -297,8 +300,10 @@
     plus.type = "button";
     plus.className = "score-btn plus";
     plus.textContent = "+";
-    plus.setAttribute("aria-label", t("teamPlusAriaPrefix") + " " + (idx + 1));
+    plus.setAttribute("aria-label", t("teamPlusAriaPrefix") + " " + state.names[idx]);
     plus.addEventListener("click", function () { changeScore(idx, 1); });
+    value.setAttribute("aria-hidden", "true"); // the score is announced through the labelled group below
+    controls.setAttribute("role", "group");
 
     controls.appendChild(minus);
     controls.appendChild(value);
@@ -554,9 +559,62 @@
     renderScoreboard();
   }
 
+  // ---- Dialog behaviour (MZ-202): focus moves in, is trapped, content behind is inert, Escape/Back close, focus returns to the opener. ----
+  var opener = null;
+  var openerKey = null;
+  var inertSaved = [];
+  var historyPushed = false;
+  var FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+
+  function visibleFocusables() {
+    var list = els.overlay.querySelectorAll(FOCUSABLE);
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      var hiddenUp = false;
+      for (var p = el; p && p !== els.overlay; p = p.parentElement) if (p.hidden) { hiddenUp = true; break; }
+      if (!hiddenUp) out.push(el);
+    }
+    return out;
+  }
+
+  function setBackgroundInert(on) {
+    if (on) {
+      inertSaved = [];
+      var kids = document.body.children;
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        if (k === els.overlay || k.tagName === "SCRIPT" || k.tagName === "NOSCRIPT" || k.contains(els.overlay)) continue;
+        if (k.inert) continue;
+        k.inert = true;
+        k.setAttribute("aria-hidden", "true");
+        inertSaved.push(k);
+      }
+    } else {
+      inertSaved.forEach(function (k) { k.inert = false; k.removeAttribute("aria-hidden"); });
+      inertSaved = [];
+    }
+  }
+
+  function focusDialog() {
+    var target = null;
+    if (!els.scoreboard.hidden) target = els.rows.querySelector(".score-btn.plus");
+    else if (!els.setup.hidden) target = els.startBtn;
+    if (!target) target = els.closeBtn;
+    try { target.focus(); } catch (e) { /* ignore */ }
+  }
+
   function openModal() {
+    if (!els.overlay.hidden) return;
+    opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : els.fab;
+    openerKey = null;
+    if (bar && bar.contains(opener)) {
+      var cls = opener.classList.contains("team-bar-more") ? ".team-bar-more" : ".team-chip-info";
+      openerKey = { sel: cls, idx: Array.prototype.indexOf.call(bar.querySelectorAll(cls), opener) };
+    }
     els.overlay.hidden = false;
     document.body.classList.add("modal-open");
+    setBackgroundInert(true);
     if (window.MuzikaAds) window.MuzikaAds.show();
     renderMatch();
     if (state.configured) {
@@ -564,13 +622,28 @@
     } else {
       showSetupStep();
     }
+    try { history.pushState({ muzikaScore: 1 }, ""); historyPushed = true; } catch (e) { historyPushed = false; }
+    focusDialog();
   }
 
-  function closeModal() {
+  function closeModal(fromPop) {
+    if (els.overlay.hidden) return;
+    var back = opener;
     renderBar();
     els.overlay.hidden = true;
     document.body.classList.remove("modal-open");
+    setBackgroundInert(false);
     if (window.MuzikaAds) window.MuzikaAds.hide();
+    if (historyPushed) {
+      historyPushed = false;
+      if (!fromPop) { try { if (history.state && history.state.muzikaScore) history.back(); } catch (e) { /* ignore */ } }
+    }
+    opener = null;
+    // The opener may have been rebuilt (team bar): fall back to the equivalent control, never to <body>.
+    var f = back && document.contains(back) && !back.disabled ? back : null;
+    if (!f && openerKey && bar) f = bar.querySelectorAll(openerKey.sel)[Math.max(0, openerKey.idx)] || bar.querySelector(openerKey.sel);
+    if (!f) f = (bar && bar.querySelector(".team-chip-info, .team-bar-more")) || els.fab;
+    if (f && f.focus) { try { f.focus(); } catch (e) { /* ignore */ } }
   }
 
   function focusFirstPlus() {
@@ -591,12 +664,23 @@
   }
 
   els.fab.addEventListener("click", openModal);
-  els.closeBtn.addEventListener("click", closeModal);
+  els.closeBtn.addEventListener("click", function () { closeModal(false); });
   els.overlay.addEventListener("click", function (e) {
-    if (e.target === els.overlay) closeModal();
+    if (e.target === els.overlay) closeModal(false);
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !els.overlay.hidden) closeModal();
+    if (els.overlay.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closeModal(false); return; }
+    if (e.key !== "Tab") return;
+    var f = visibleFocusables();
+    if (!f.length) { e.preventDefault(); return; }
+    var first = f[0], last = f[f.length - 1], cur = document.activeElement;
+    if (!els.overlay.contains(cur)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+  });
+  window.addEventListener("popstate", function () {
+    if (!els.overlay.hidden && historyPushed) { historyPushed = false; closeModal(true); }
   });
 
   els.minusBtn.addEventListener("click", function () {
@@ -612,12 +696,14 @@
     startScoring();
     showScoreboardStep();
     renderMatch();
+    focusDialog(); // the start button just disappeared: keep focus inside the dialog
   });
 
   document.getElementById("shareScoreBtn").addEventListener("click", shareScore);
 
   els.reconfigureBtn.addEventListener("click", function () {
     showSetupStep();
+    focusDialog();
   });
 
   els.resetBtn.addEventListener("click", function () {
