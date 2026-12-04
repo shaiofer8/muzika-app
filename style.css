@@ -1851,3 +1851,25 @@ body {
 .role-tip { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: rgba(124,58,237,0.22); max-inline-size: 100%; box-sizing: border-box; }
 .role-tip-text { flex: 1; margin: 0; font-size: 0.9375rem; line-height: 1.4; overflow-wrap: anywhere; }
 .role-tip-close { flex: none; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 1.4rem; cursor: pointer; }
+
+/* MZ-205: challenge exit + created-challenge row (touch targets >= 44px, text >= 14px) */
+.challenge-exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 6px auto 0;
+  font-size: 0.95rem;
+}
+.challenge-exit[hidden],
+.challenge-made[hidden] { display: none; }
+.challenge-made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.challenge-made .link-btn { min-height: 44px; }
+#challengeBtn { min-height: 44px; }

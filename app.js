@@ -349,13 +349,25 @@
   }
   if (els.hideSongBtn) els.hideSongBtn.addEventListener("click", hideCurrent);
 
-  function activePool() {
+  // מאגר זכאי ללא העדפות אישיות של "לא חזרו לאחרונה": שירים מוסתרים (החרגה מפורשת של המשתמש),
+  // עשור ומצב "חדשים". זה המאגר שגודלו נכנס לקישור אתגר.
+  function challengePool() {
     var hiddenList = loadHidden();
     var base = songs.filter(function (s) { return s.enabled !== false && hiddenList.indexOf(songKey(s)) === -1; });
     if (decadeStart !== null) {
       base = base.filter(function (s) { return typeof s.year === "number" && s.year >= decadeStart && s.year < decadeStart + 10; });
     }
-    var pool = newMode ? filterNew(base) : base;
+    return newMode ? filterNew(base) : base;
+  }
+
+  function challengeActive() {
+    return !!(window.MuzikaChallenge && window.MuzikaChallenge.isChallenge);
+  }
+
+  function activePool() {
+    var pool = challengePool();
+    // באתגר פעיל ההיסטוריה האישית לא משפיעה על הבחירה, כדי שפרופילים שקולים יקבלו אותו רצף.
+    if (challengeActive()) return pool;
     var recent = loadRecent();
     var fresh = pool.filter(function (s) { return recent.indexOf(songKey(s)) === -1; });
     return fresh.length >= RECENT_MIN_POOL ? fresh : pool;
@@ -486,6 +498,44 @@
   // ---------------------------------------------------------------------
   // API ל-lang.js: קריאה עם מאגר שירים חדש (טעינה ראשונה או החלפת שפה).
   // ---------------------------------------------------------------------
+  // סינון ציבורי מקישור אתגר (עשור / "חדשים") — מוחל פעם אחת, ורק אם הוא זמין במאגר הנוכחי.
+  var challengeFiltersApplied = false;
+  var challengeOpenedSent = false;
+  function applyChallengeFilters() {
+    var ch = window.MuzikaChallenge;
+    if (challengeFiltersApplied || !ch || !ch.isChallenge || ch.role !== "recipient") return;
+    challengeFiltersApplied = true;
+    if (ch.decade && decadeSelect) {
+      var opt = null;
+      for (var i = 0; i < decadeSelect.options.length; i++) if (decadeSelect.options[i].value === String(ch.decade)) opt = decadeSelect.options[i];
+      if (opt && !opt.disabled) { decadeSelect.value = String(ch.decade); decadeStart = ch.decade; }
+    }
+    if (ch.newMode) { newMode = true; updateNewButton(); }
+  }
+
+  // התחלה מפורשת של אתגר (לחיצת משתמש): מאפסים מנוע ו-RNG ומתחילים מהסיבוב הראשון.
+  function startChallengeHere() {
+    var ch = window.MuzikaChallenge;
+    if (!ch || !ch.startCreated()) return false;
+    track("challenge_started", { role: "sender" });
+    if (engine) engine.reset();
+    ch.rewind();
+    pendingNext = null;
+    current = null;
+    pickAndPlay();
+    return true;
+  }
+
+  function exitChallenge() {
+    var ch = window.MuzikaChallenge;
+    if (!ch || !ch.isChallenge) return;
+    ch.exit();
+    track("challenge_exit_normal");
+    pendingNext = null; // ההצצה הבאה כבר לא תלויה ברצף האתגר
+  }
+  var exitBtn = document.getElementById("challengeExitBtn");
+  if (exitBtn) exitBtn.addEventListener("click", exitChallenge);
+
   function setSongs(newSongs, opts) {
     songs = Array.isArray(newSongs) ? newSongs.filter(function (s) {
       return s && typeof s.title === "string" && s.title.trim() &&
@@ -496,6 +546,16 @@
     if (provider) provider.stop(); // מבטל כל אירוע/טיימר מהסיבוב הקודם (שפה קודמת)
     if (engine) engine.reset(); // מאגר חדש (למשל שפה אחרת) = היסטוריית המנוע לא רלוונטית יותר
     updateDecadeOptions();
+    applyChallengeFilters();
+    if (window.MuzikaChallenge) window.MuzikaChallenge.rewind(); // מאגר/שפה חדשים: אין RNG ישן
+    if (window.MuzikaChallenge && challengeActive()) {
+      window.MuzikaChallenge.notePool(challengePool().length, window.MuzikaLang && window.MuzikaLang.get());
+      if (!challengeOpenedSent && window.MuzikaChallenge.role === "recipient") {
+        challengeOpenedSent = true; // תוצאת קישור (נפתח) נפרדת מכוונת הזמנה; בלי seed/שפה/ערכים
+        var ch0 = window.MuzikaChallenge;
+        track("challenge_link_opened", { same_setup: (ch0.versionDiffers || ch0.poolDiffers || ch0.langDiffers) ? "no" : "yes" });
+      }
+    }
     current = null;
     pendingNext = null;
     if (!gameStarted) {
@@ -514,6 +574,11 @@
     init: function (newSongs) { setSongs(newSongs); },
     reload: function (newSongs) { setSongs(newSongs); },
     showError: function () { clearDisplay(); },
-    getPlayState: function () { return playState; }
+    getPlayState: function () { return playState; },
+    getChallengeConfig: function () {
+      return { pool: challengePool().length, decade: decadeStart, newMode: newMode };
+    },
+    startChallenge: startChallengeHere,
+    exitChallenge: exitChallenge
   };
 })();

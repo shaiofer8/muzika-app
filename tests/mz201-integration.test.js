@@ -421,7 +421,7 @@ test("28 repeated taps while the sheet is open do not double count", async () =>
   assert.strictEqual(e.count("share_clicked"), 1); assert.strictEqual(e.count("share_native_resolved"), 1);
 });
 test("29 score share: names/scores only in the message body, never in the link; challenge link canonical with seed/lang/v", async () => {
-  let payload = null; const e = boot({ noLang: true, share: (p) => { payload = p; return Promise.resolve(); } });
+  let payload = null; const e = boot({ noLang: true, search: "?seed=4242&lang=fr&v=1", share: (p) => { payload = p; return Promise.resolve(); } });
   e.g.MuzikaMatchCore.getState().names[0] = "Secret Team ✦"; e.g.MuzikaMatchCore.changeScore(0, 1);
   await e.g.MuzikaScore.share(); await e.flush();
   assert.ok(payload.text.indexOf("Secret Team") !== -1);
