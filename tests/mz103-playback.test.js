@@ -399,7 +399,7 @@ check("i18n: new status keys exist in all 15 languages (he/en real text)", () =>
 check("static: index.html has status + retry controls; SW bumped; retry target >=44px; font >=15px", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   ok(/id="playStatus"[^>]*role="status"/.test(html) && /id="retryBtn"/.test(html));
-  ok(/muzika-app-v37/.test(fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8")));
+  ok(Number((/muzika-app-v(\d+)/.exec(fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8")) || [0, 0])[1]) >= 37, "SW cache version >= v37");
   const css = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
   ok(/\.retry-btn\s*\{[^}]*min-block-size:\s*44px/.test(css)); ok(/\.play-status\s*\{[^}]*font-size:\s*0\.9375rem/.test(css));
   ok(!/\.play-status[^}]*(left|right|margin-left|margin-right|padding-left|padding-right)\s*:/.test(css), "logical props only (RTL/LTR safe)");

@@ -330,7 +330,7 @@ test("markup/static: fallback panels, no premature completion events, no locatio
   });
   assert.ok(!/share_completed/.test(read("share.js") + read("score.js")));
   assert.ok(!/window\.location\.href/.test(read("challenge.js") + read("share.js")));
-  assert.ok(/muzika-app-v37/.test(read("service-worker.js")));
+  assert.ok((Number((/muzika-app-v(\d+)/.exec(read("service-worker.js")) || [0, 0])[1]) >= 37), "SW cache version must be >= v37 (bumped at least once since MZ-102)");
 });
 
 (async function () {
