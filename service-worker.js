@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v38"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v39"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -28,7 +28,8 @@ const APP_SHELL = [
 // Lazy language packs: cached only after the player actually opened that language
 // (at most one file per supported language, never bulk-precached).
 const SUPPORTED_LANGS = ["he", "en", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "tr", "vi", "zh"];
-const SONG_PACK = new RegExp("^/songs/(" + SUPPORTED_LANGS.join("|") + ")\.js$");
+const SONG_PACKS = new Set(SUPPORTED_LANGS.map((lang) => "/songs/" + lang + ".js"));
+const APP_NAVIGATION = new Set(["/", "/index.html"]);
 
 // STABLE-KEY POLICY (MZ-222). Cache keys for the shell and language packs are ALWAYS
 // origin + pathname, never the raw request URL, so a query string can neither miss the
@@ -38,8 +39,8 @@ const SONG_PACK = new RegExp("^/songs/(" + SUPPORTED_LANGS.join("|") + ")\.js$")
 //  - any other query on a SHELL file: rejected (400) - never fetched from the network, so an
 //    older controlled client can never pull a shell from a newer/mismatched deploy.
 //  - any other query on a language pack: passed straight to the network, never cached.
-//  - shell cache miss: plain request refetches itself; versioned request gets an honest 503 (no network).
-//  - navigations keep their query string untouched (the request is never rewritten).
+//  - any controlled shell cache miss fails closed (503); never mix a new network shell with an old cache.
+//  - only app entry navigations are intercepted; preserve their original query URL.
 //  - paths outside the shell/supported packs, non-GET, Range and cross-origin are not intercepted.
 const HARMLESS_QUERY_KEYS = ["v", "ver", "version", "cb", "t", "ts", "_"];
 function queryKind(url) {
@@ -62,17 +63,18 @@ function offlineResponse() {
 
 function installShell() {
   return caches.open(CACHE_NAME).then((cache) =>
-    Promise.all(
+    Promise.allSettled(
       APP_SHELL.map((url) =>
-        fetch(new Request(url, { cache: "reload" })).then((res) => {
+        Promise.resolve().then(() => fetch(new Request(url, { cache: "reload" }))).then((res) => {
           if (!res || !res.ok) throw new Error("shell fetch failed: " + url);
           return cache.put(url, res);
         })
       )
-    ).catch((err) =>
-      // all-or-nothing: never leave a half-filled cache that activation could trust
-      caches.delete(CACHE_NAME).then(() => { throw err; })
-    )
+    ).then((results) => {
+      const failure = results.find((result) => result.status === "rejected");
+      // Wait until every write has settled before deleting the failed new cache.
+      if (failure) return caches.delete(CACHE_NAME).then(() => { throw failure.reason; });
+    })
   );
 }
 
@@ -96,26 +98,30 @@ function handleNavigation(request) {
   return caches.open(CACHE_NAME).then((cache) =>
     cache.match(request, { ignoreSearch: true })
       .then((hit) => hit || cache.match("/index.html"))
-      .then((hit) => hit || fetch(request))
+      .then((hit) => hit || offlineResponse())
   ).catch(() => offlineResponse());
 }
 
 function handleAsset(request, url) {
-  const isPack = SONG_PACK.test(url.pathname);
+  const isPack = SONG_PACKS.has(url.pathname);
+  const isShell = APP_SHELL.indexOf(url.pathname) !== -1;
   const kind = queryKind(url);
   if (kind === "unknown") {
-    if (isPack) return fetch(request).catch(() => offlineResponse()); // pass through, never cached
+    if (isPack && !isShell) return fetch(request).catch(() => offlineResponse()); // pass through, never cached
     return Promise.resolve(new Response("Bad request", { status: 400, headers: { "Cache-Control": "no-store" } }));
   }
   const key = canonicalKey(url);
   return caches.open(CACHE_NAME).then((cache) =>
     cache.match(key).then((hit) => {
       if (hit) return hit;
-      // evicted shell file: a plain request may refetch itself; a versioned (cache-busting) request
-      // must NOT, because it could pull a shell from a newer deploy into an older controlled client
-      if (!isPack && kind !== "none") return offlineResponse();
-      return fetch(new Request(key)).then((res) => {
-        if (res && res.ok && res.type !== "opaque" && isPack) cache.put(key, res.clone());
+      // Controlled shell misses cannot be repaired with unversioned network bytes safely.
+      if (!isPack || isShell) return offlineResponse();
+      return fetch(new Request(key)).then(async (res) => {
+        if (res && res.ok && res.type !== "opaque") {
+          // Keep the fetch event alive until the cache write settles. Online playback
+          // can still use the response if persistence fails; offline will fail honestly.
+          try { await cache.put(key, res.clone()); } catch (_) { /* no cached copy promised */ }
+        }
         return res;
       });
     })
@@ -129,9 +135,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // YouTube, analytics, fonts, ...
   if (request.mode === "navigate") {
+    if (!APP_NAVIGATION.has(url.pathname)) return;
     event.respondWith(handleNavigation(request));
     return;
   }
-  if (APP_SHELL.indexOf(url.pathname) === -1 && !SONG_PACK.test(url.pathname)) return;
+  if (APP_SHELL.indexOf(url.pathname) === -1 && !SONG_PACKS.has(url.pathname)) return;
   event.respondWith(handleAsset(request, url));
 });
