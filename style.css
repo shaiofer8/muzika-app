@@ -1932,3 +1932,50 @@ body {
 #challengeBtn { min-height: 44px; }
 /* Integration: the share/hide buttons sit in the same row as #challengeBtn - same 44px floor so the row is consistent and tappable. */
 .secondary-actions .share-btn, .secondary-actions .yt-link { min-height: 44px; }
+
+/* ===== Integration: game modes, event packs, session resume, local history (MZ-206/207/208 wiring) ===== */
+.game-options { display: grid; gap: 6px; margin-block-end: 12px; }
+.game-option-row { display: grid; gap: 6px; }
+.game-option-row[hidden] { display: none; }
+.game-options .match-select { inline-size: 100%; max-inline-size: 100%; }
+.pack-status { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.pack-status:empty { display: none; }
+.mode-status {
+  margin-block: 6px 0;
+  margin-inline: auto;
+  max-inline-size: 100%;
+  padding-block: 4px;
+  padding-inline: 10px;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.mode-status[hidden] { display: none; }
+.resume-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin-block-end: 8px;
+  padding-block: 6px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+.resume-banner[hidden] { display: none; }
+.resume-text { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.resume-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.resume-actions .link-btn { min-block-size: 44px; min-inline-size: 44px; }
+.history-box { margin-block-start: 10px; font-size: 0.9375rem; }
+.history-box summary { display: flex; align-items: center; min-block-size: 44px; cursor: pointer; }
+.history-optin { display: flex; align-items: center; gap: 8px; min-block-size: 44px; overflow-wrap: anywhere; }
+.history-optin input { inline-size: 24px; block-size: 24px; flex: none; }
+.history-empty { margin-block: 4px; }
+.history-empty[hidden] { display: none; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.history-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
+.history-list .link-btn, #historyClear { min-block-size: 44px; min-inline-size: 44px; }

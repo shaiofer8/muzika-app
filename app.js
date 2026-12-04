@@ -190,6 +190,15 @@
       activeRound = provider ? (provider.play(song) || 0) : 0;
       setPlayState("loading", opts && opts.auto ? "songUnavailableSkip" : null);
     }
+    if (!retry) {
+      // Integration: optional game modes / event packs follow the rounds (no song data leaves the page).
+      try {
+        window.dispatchEvent(new CustomEvent("muzika:roundstart", { detail: {
+          round: activeRound, auto: !!(opts && opts.auto),
+          song: { title: song.title, artist: song.artist, year: song.year, yearVerified: song.yearVerified === true }
+        } }));
+      } catch (e) { /* never blocks playback */ }
+    }
     if (!retry) preloadNext();
   }
 
@@ -428,7 +437,14 @@
       return false;
     }
 
-    var next = (pendingNext && poolHasKey(pool, pendingNext)) ?
+    // Integration: an active event pack (eventPacks.js via modeController.js) supplies its planned song,
+    // always one that is still in the eligible pool; never during a challenge (its order is shared).
+    var packNext = null;
+    if (!challengeActive() && window.MuzikaModes && typeof window.MuzikaModes.nextPackSong === "function") {
+      try { packNext = window.MuzikaModes.nextPackSong(pool, keyOf); } catch (e) { packNext = null; }
+      if (packNext && !poolHasKey(pool, packNext)) packNext = null;
+    }
+    var next = packNext ? packNext : (pendingNext && poolHasKey(pool, pendingNext)) ?
       pendingNext :
       (engine ? engine.pick(pool) : pool[Math.floor((window.MuzikaRandom ? window.MuzikaRandom() : Math.random()) * pool.length)]);
     if (engine) engine.commit(next);
@@ -612,6 +628,9 @@
       if (opts && opts.langFailed) showMessage("langOffline", "langOfflineHint");
     },
     getPlayState: function () { return playState; },
+    // Integration: the eligible pool (hidden songs, decade and "new" filters applied) for the event-pack planner.
+    getEligiblePool: function () { return challengePool().slice(); },
+    getCurrentRound: function () { return current ? { round: activeRound, playing: playState === "playing", song: { title: current.title, artist: current.artist, year: current.year, yearVerified: current.yearVerified === true } } : null; },
     getChallengeConfig: function () {
       return { pool: challengePool().length, decade: decadeStart, newMode: newMode };
     },

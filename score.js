@@ -66,12 +66,26 @@
     }
   }
 
+  function emit(name) {
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") window.dispatchEvent(new CustomEvent(name));
+    } catch (e) { /* never blocks scoring */ }
+  }
+
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       /* לא קריטי — הניקוד פשוט לא ישרוד רענון */
     }
+    emit("muzika:scorestate"); // integration: local session continuity (sessionStore) follows the score state
+  }
+
+  // Integration: an optional game mode (modeController.js) may refuse a +1 (e.g. one point per song, or the
+  // timer ran out). Without a mode controller, or in classic mode, nothing changes.
+  function modeAllowsAward(idx) {
+    var h = window.MuzikaModeHooks;
+    try { return !(h && typeof h.allowAward === "function" && h.allowAward(idx) === false); } catch (e) { return true; }
   }
 
   var state = loadState() || { teamCount: 2, scores: [0, 0], names: [defaultName(0), defaultName(1)], customNames: [false, false], configured: false, target: 0, rounds: 0, matchDone: false, undo: null };
@@ -118,6 +132,7 @@
 
   function changeScore(idx, delta, source) {
     if (!(idx >= 0 && idx < state.teamCount)) return false;
+    if (delta > 0 && !modeAllowsAward(idx)) return false;
     if (!state.configured) {
       state.configured = true;
       state.scores = state.scores.slice(0, state.teamCount);
@@ -134,6 +149,7 @@
     hooks.change();
     if (delta > 0) track("team_point", { source: source || "popup", teams: state.teamCount });
     if (completed) track("match_completed", { teams: state.teamCount, trigger: "target" });
+    if (completed) emit("muzika:matchcomplete");
     return true;
   }
 
@@ -152,6 +168,9 @@
     saveState();
     hooks.change();
     track("score_undo", { teams: state.teamCount });
+    if (window.MuzikaModeHooks && typeof window.MuzikaModeHooks.onUndo === "function") {
+      try { window.MuzikaModeHooks.onUndo(u.idx, u.next - u.prev); } catch (e) { /* never blocks undo */ }
+    }
     return true;
   }
 
@@ -208,6 +227,8 @@
     sanitize: sanitize, getState: function () { return state; }, changeScore: changeScore, undoLast: undoLast,
     setTarget: setTarget, requestReset: requestReset, requestRematch: requestRematch, winners: winners,
     progress: progress, startScoring: startScoring, setTeamCount: function (n) { state.teamCount = clampTeamCount(n); },
+    // Integration (session continuity): an explicit "New game" chosen by the host - scores reset, names/setup kept.
+    startNewGame: function () { zeroScores(); saveState(); hooks.change(); return true; },
     TARGETS: TARGETS
   };
 
