@@ -660,8 +660,9 @@ async function runBrowser() {
     expect(await evalIn("document.documentElement.getAttribute('dir')==='" + (RTL[l] ? "rtl" : "ltr") + "'&&document.documentElement.lang==='" + l + "'"), label + ": dir/lang attribute");
     expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&document.getElementById('songTitle').textContent.length>1&&document.getElementById('songTitle').textContent!=='—'"), label + ": first song shown with zero taps (returning player)");
     await sleep(150);
-    await evalIn("window.__yt('onStateChange',1)");
-    expect(await waitFor("MuzikaApp.getPlayState()==='playing'", 2000), label + ": real provider code path: playing event -> playing");
+    // The provider deliberately ignores player events that arrive before the iframe's onload (stale-event guard),
+    // and under the throttled profiles onload can land after 150ms - so re-send the event until the frame has loaded.
+    expect(await waitFor("(window.__yt('onStateChange',1),MuzikaApp.getPlayState()==='playing')", 4000), label + ": real provider code path: playing event -> playing");
     let m = await measure(n);
     expect(m.overflowX <= 0, label + ": document overflow " + m.overflowX + "px (playing)");
     expect(m.dupIds.length === 0, label + ": duplicate ids " + m.dupIds);
