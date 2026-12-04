@@ -65,7 +65,7 @@ t("future schema version -> status future, left untouched, not overwritten", () 
 t("explicit startNew clears a future-version record", () => { const { s, st } = mk(); st.d[KEYS.active] = JSON.stringify({ v: 99, sum: "x", p: "{}" }); assert(s.startNew().ok); assert(s.save(sess()).ok); });
 t("storage getItem throwing -> unavailable, no throw", () => { const { s } = mk({ storage: mem({ throwGet: true }) }); assert.strictEqual(s.load().status, "unavailable"); assert.strictEqual(s.save(sess()).reason, "storage_unavailable"); });
 t("missing storage (null/undefined/partial) -> safe failures", () => { [null, undefined, {}, { getItem() {} }].forEach((st) => { const s = SS.create({ storage: st, now: clock }); assert.strictEqual(s.load().status, "unavailable"); assert(!s.save(sess()).ok); assert.deepStrictEqual(s.listHistory(), []); assert(!s.complete().ok); }); });
-t("quota exceeded on save -> reason quota_exceeded, previous session intact", () => { const st = mem(); const s = SS.create({ storage: st, now: clock }); s.save(sess()); st.maxLen = 1; const st2 = mem({ maxLen: 10 }); const s2 = SS.create({ storage: st2, now: clock }); assert.strictEqual(s2.save(sess()).reason, "quota_exceeded"); assert.strictEqual(st2.d[KEYS.active], undefined); assert.strictEqual(s.load().status, "resumable"); });
+t("quota exceeded on same storage -> previous game byte-for-byte intact", () => { const st = mem(); const s = SS.create({ storage: st, now: clock }); assert(s.save(sess()).ok); const old = st.d[KEYS.active]; st.maxLen = 1; assert.strictEqual(s.save(sess({scores:[9,9]})).reason, "quota_exceeded"); assert.strictEqual(st.d[KEYS.active], old); assert.deepStrictEqual(s.load().session.scores, [3,1]); const st2 = mem({ maxLen: 10 }); const s2 = SS.create({ storage: st2, now: clock }); assert.strictEqual(s2.save(sess()).reason, "quota_exceeded"); assert.strictEqual(st2.d[KEYS.active], undefined); });
 t("non-atomic (torn) write detected by read-back and rolled back", () => { const st = mem(); st.failNext = 1; const s = SS.create({ storage: st, now: clock }); assert.strictEqual(s.save(sess()).reason, "verify_failed"); assert.strictEqual(s.load().status, "none"); });
 t("torn write left by a crashed tab -> corrupt on next load, then recoverable", () => { const { s, st } = mk(); s.save(sess()); st.d[KEYS.active] = st.d[KEYS.active].slice(0, 40); assert.strictEqual(s.load().status, "corrupt"); assert(s.save(sess()).ok); assert.strictEqual(s.load().status, "resumable"); });
 t("complete: clears active, returns summary without names/ids of media", () => { const { s } = mk(); s.save(sess()); const r = s.complete(); assert(r.ok && !r.duplicate); assert.strictEqual(s.load().status, "none"); assert(!JSON.stringify(r.summary).includes("אריה")); assert.deepStrictEqual(r.summary.scores, [3, 1]); assert.strictEqual(r.summary.outcome, "finished"); });
@@ -93,6 +93,38 @@ t("no gameId supplied -> generated id is stable across later saves", () => { con
 t("score.js state compatibility: scores array of score.js shape stores/loads untouched", () => { const { s } = mk(); const scoreState = JSON.parse('{"teamCount":3,"scores":[2,0,5],"names":["a","b","c"],"customNames":[true,false,false],"target":10,"rounds":3}'); s.save({ gameId: "game-0100", config: { groups: scoreState.names.map((nm, i) => ({ name: nm, custom: scoreState.customNames[i] })) }, scores: scoreState.scores, round: { index: scoreState.rounds, target: scoreState.target } }); const r = s.load().session; assert.deepStrictEqual(r.scores, [2, 0, 5]); assert.strictEqual(r.round.target, 10); });
 t("static: module has no network/DOM/analytics/global-storage usage", () => { assert(!/\bfetch\s*\(|XMLHttpRequest|require\(|document\.|window\.|navigator\.|localStorage|sessionStorage|gtag|Date\.now|new Date|Math\.random/.test(SRC.replace(/\/\/.*$/gm, ""))); });
 t("static: existing app files untouched (git diff vs HEAD for app.js/score.js/service-worker.js)", () => { const cp = require("child_process"); let out = ""; try { out = cp.execSync("git diff --name-only HEAD -- app.js score.js service-worker.js", { cwd: ROOT }).toString(); } catch (e) { return; } assert.strictEqual(out.trim(), ""); });
+
+t("torn replacement of a saved game restores prior exact bytes", () => {
+  const {s,st}=mk(); assert(s.save(sess()).ok); const old=st.d[KEYS.active]; st.failNext=1;
+  assert.strictEqual(s.save(sess({scores:[8,2]})).reason,"verify_failed");
+  assert.strictEqual(st.d[KEYS.active],old); assert.deepStrictEqual(s.load().session.scores,[3,1]);
+});
+t("concurrent valid writer after our write is not deleted or rolled back", () => {
+  const {s,st}=mk(); assert(s.save(sess()).ok);
+  const other=mem(), otherStore=SS.create({storage:other,now:clock}); otherStore.save(sess({scores:[7,6],rev:12}));
+  const concurrent=other.d[KEYS.active]; const put=st.setItem;
+  st.setItem=(k,v)=>{put(k,v);if(k===KEYS.active)st.d[k]=concurrent;};
+  assert.strictEqual(s.save(sess({scores:[4,2]})).reason,"verify_failed");
+  assert.strictEqual(st.d[KEYS.active],concurrent); assert.deepStrictEqual(s.load().session.scores,[7,6]);
+});
+t("readback error after write does not delete any record", () => {
+  const {s,st}=mk(); assert(s.save(sess()).ok); const get=st.getItem,put=st.setItem;
+  let unreadable=false; st.setItem=(k,v)=>{put(k,v);unreadable=true;};
+  st.getItem=(k)=>{if(unreadable)throw new Error("read denied");return get(k);};
+  assert.strictEqual(s.save(sess({scores:[4,2]})).reason,"storage_unavailable");
+  unreadable=false; assert.deepStrictEqual(s.load().session.scores,[4,2]);
+});
+t("startNew with config cannot erase prior game on quota failure", () => {
+  const {s,st}=mk(); assert(s.save(sess()).ok); const old=st.d[KEYS.active]; st.maxLen=1;
+  assert.strictEqual(s.startNew({mode:"classic"}).reason,"quota_exceeded");
+  assert.strictEqual(st.d[KEYS.active],old); assert.deepStrictEqual(s.load().session.scores,[3,1]);
+});
+t("failed initial storage read never attempts destructive cleanup", () => {
+  const {s,st}=mk(); assert(s.save(sess()).ok); const old=st.d[KEYS.active]; let n=0; const get=st.getItem;
+  st.getItem=(k)=>{if(++n===2)throw new Error("read denied");return get(k);};
+  assert.strictEqual(s.save(sess({scores:[5,1]})).reason,"storage_unavailable");
+  assert.strictEqual(st.d[KEYS.active],old);
+});
 
 console.log("\nNODE CASES: " + pass + " passed, " + fail + " failed (" + n + " total)");
 
@@ -142,5 +174,5 @@ async function browser() {
 (async () => {
   let b = { skipped: true };
   if (!process.argv.includes("--no-browser")) b = await browser(); else console.log("BROWSER SMOKE: NOT RUN (--no-browser)");
-  process.exit(fail || (b.bad) ? 1 : 0);
+  process.exit(fail || (b.bad) ? 1 : b.blocked ? 2 : 0);
 })();
