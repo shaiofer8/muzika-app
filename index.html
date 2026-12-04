@@ -36,6 +36,7 @@
   <div class="bg-glow" aria-hidden="true"></div>
 
   <div class="challenge-banner" id="challengeBanner" role="status" hidden></div>
+  <button type="button" class="link-btn challenge-exit" id="challengeExitBtn" hidden data-i18n="challengeExit">משחק רגיל</button>
 
 
   <div class="modal-overlay" id="langOverlay" hidden>
@@ -179,8 +180,15 @@
         <button class="share-btn" id="shareBtn" type="button">
           <span aria-hidden="true">📤</span> <span data-i18n="shareBtn">שתף עם חברים</span>
         </button>
+        <button class="share-btn" id="challengeBtn" type="button">
+          <span aria-hidden="true">🎯</span> <span data-i18n="challengeBtn">אתגר חדש לחברים</span>
+        </button>
         <button class="yt-link" id="hideSongBtn" type="button" hidden data-i18n="hideSong">🚫 להוציא את השיר</button>
         <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener" hidden data-i18n="ytLink">פתח ביוטיוב ↗</a>
+      </div>
+      <div class="challenge-made" id="challengeMade" hidden>
+        <p class="share-status" id="challengeStatus" role="status" aria-live="polite"></p>
+        <button type="button" class="link-btn" id="challengeStartBtn" data-i18n="challengeStartMine">להתחיל את האתגר גם אצלי</button>
       </div>
       <div class="share-fallback" id="shareFallback" hidden>
         <label class="share-fallback-label" for="shareFallbackText" data-i18n="shareManual">העתיקו ושלחו:</label>

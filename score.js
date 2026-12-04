@@ -509,9 +509,12 @@
     var panel = document.getElementById("scoreShareFallback");
     if (panel) panel.hidden = true;
     var lines = state.names.map(function (name, i) { return name + ": " + state.scores[i]; });
-    var link = window.MuzikaChallenge ? window.MuzikaChallenge.makeLink() : core.WEB_URL;
+    // A finished game cannot be reproduced by a fresh random seed: the result carries a challenge link
+    // only when this game really is an active, matching challenge; otherwise the plain invite URL.
+    var activeLink = window.MuzikaChallenge && window.MuzikaChallenge.activeLink ? window.MuzikaChallenge.activeLink() : null;
+    var link = activeLink || core.WEB_URL;
     // Names and scores travel only in the message body the user sends, never in the URL.
-    var message = t("shareChallengeText") + "\n" + lines.join("\n") + "\n" + link;
+    var message = t(activeLink ? "shareChallengeText" : "shareText") +"\n" + lines.join("\n") + "\n" + link;
     var sharePromise;
     var canNative = typeof navigator.share === "function";
     var cardPromise = canNative ? buildScoreCard(link).catch(function () { return null; }) : Promise.resolve(null);
