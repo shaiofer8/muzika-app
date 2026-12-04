@@ -1909,3 +1909,24 @@ body {
   .score-row, .score-row:nth-child(n) { grid-template-columns: minmax(0, 1fr); }
   .score-row .score-controls { justify-content: center; }
 }
+/* MZ-205: challenge exit + created-challenge row (touch targets >= 44px, text >= 14px) */
+.challenge-exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 6px auto 0;
+  font-size: 0.95rem;
+}
+.challenge-exit[hidden],
+.challenge-made[hidden] { display: none; }
+.challenge-made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.challenge-made .link-btn { min-height: 44px; }
+#challengeBtn { min-height: 44px; }
