@@ -298,6 +298,101 @@ test("40 new copy exists in all 15 locales and the retry control is in index.htm
   assert.ok(/id="langRetryBtn"[^>]*hidden/.test(html) && /data-i18n="langRetry"/.test(html) && /retry-btn/.test(html));
 });
 
+// ---- MZ-222: stable cache-key policy cases
+const LANGS222 = ["he", "en", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "tr", "vi", "zh"];
+test("41 harmless cache-busting query on a shell file serves the canonical cached entry, zero network", async () => {
+  const w = makeWorld(); await w.install(); w.netLog.length = 0;
+  const a = await w.fetch("/app.js"), b = await w.fetch("/app.js?v=39");
+  assert.ok(b.handled); assert.strictEqual(await b.response.text(), await a.response.text()); assert.strictEqual(w.netLog.length, 0);
+});
+test("42 every harmless key (v, ver, version, cb, t, ts, _) maps to the same canonical entry", async () => {
+  const w = makeWorld(); await w.install(); w.netLog.length = 0;
+  for (const q of ["v=1", "ver=2.0", "version=abc-3", "cb=123", "t=1700000000", "ts=9", "_=x", "v=1&t=2"]) {
+    const r = await w.fetch("/style.css?" + q); assert.strictEqual(await r.response.text(), "body:/style.css", q);
+  }
+  assert.strictEqual(w.netLog.length, 0);
+});
+test("43 unknown query on a shell file is rejected (400) and never fetched from the network", async () => {
+  const w = makeWorld(); await w.install(); w.netLog.length = 0;
+  for (const q of ["x=1", "v=1&x=2", "v=" + "a".repeat(40), "v=a%20b", "redirect=//evil"]) {
+    const r = await w.fetch("/app.js?" + q); assert.ok(r.handled, q); assert.strictEqual(r.response.status, 400, q);
+  }
+  assert.strictEqual(w.netLog.length, 0);
+});
+test("44 old controlled client (v37 cache present) with a versioned shell URL never fetches the network or reads the old cache", async () => {
+  const w = makeWorld(); await w.populate("muzika-app-v37", "-OLD"); await w.install(); w.netLog.length = 0;
+  const r = await w.fetch("/app.js?v=99"); assert.ok(!/OLD/.test(await r.response.text())); assert.strictEqual(w.netLog.length, 0);
+});
+test("45 evicted shell file + versioned query: honest 503, no network fetch of a possibly mismatched shell", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/app.js"); w.netLog.length = 0;
+  const r = await w.fetch("/app.js?v=40"); assert.strictEqual(r.response.status, 503); assert.strictEqual(w.netLog.length, 0);
+});
+test("46 repeated query variants of one language pack create exactly one cache entry", async () => {
+  const w = makeWorld(); await w.install(); const n = w.stores.get(CUR).size;
+  for (const q of ["", "?v=1", "?v=2", "?cb=3", "?t=4", "?_=5"]) await w.fetch("/songs/ja.js" + q);
+  assert.strictEqual(w.stores.get(CUR).size, n + 1); assert.ok(w.stores.get(CUR).has(ORIGIN + "/songs/ja.js"));
+  assert.ok(Array.from(w.stores.get(CUR).keys()).every((k) => k.indexOf("?") === -1));
+});
+test("47 arbitrary query variants of a language pack are passed to the network and never cached", async () => {
+  const w = makeWorld(); await w.install(); const n = w.stores.get(CUR).size;
+  for (let i = 0; i < 25; i++) { const r = await w.fetch("/songs/ko.js?junk=" + i); assert.strictEqual(r.response.status, 200); }
+  assert.strictEqual(w.stores.get(CUR).size, n);
+});
+test("48 language cache is bounded: all 15 supported packs with many variants add at most 14 entries (he is precached)", async () => {
+  const w = makeWorld(); await w.install(); const n = w.stores.get(CUR).size;
+  for (const l of LANGS222) for (const q of ["", "?v=1", "?v=2", "?z=" + l]) await w.fetch("/songs/" + l + ".js" + q);
+  assert.strictEqual(w.stores.get(CUR).size, n + LANGS222.length - 1);
+});
+test("49 unsupported two-letter pack path is not intercepted", async () => {
+  const w = makeWorld(); await w.install(); assert.strictEqual((await w.fetch("/songs/xx.js")).handled, false);
+});
+test("50 user-selected missing pack: offline -> 503 and nothing cached; retry online succeeds and caches once", async () => {
+  const w = makeWorld(); await w.install(); const n = w.stores.get(CUR).size; w.online = false;
+  const off = await w.fetch("/songs/de.js?v=1"); assert.strictEqual(off.response.status, 503); assert.strictEqual(w.stores.get(CUR).size, n);
+  w.online = true; const on = await w.fetch("/songs/de.js?v=1"); assert.strictEqual(on.response.status, 200);
+  assert.strictEqual(w.stores.get(CUR).size, n + 1); w.online = false;
+  assert.strictEqual((await w.fetch("/songs/de.js")).response.status, 200);
+});
+test("51 a failed (500) pack fetch is not cached and a later retry recovers", async () => {
+  const w = makeWorld(); await w.install(); w.routes["/songs/fr.js"] = 500; const n = w.stores.get(CUR).size;
+  assert.strictEqual((await w.fetch("/songs/fr.js")).response.status, 500); assert.strictEqual(w.stores.get(CUR).size, n);
+  delete w.routes["/songs/fr.js"]; assert.strictEqual((await w.fetch("/songs/fr.js")).response.status, 200); assert.strictEqual(w.stores.get(CUR).size, n + 1);
+});
+test("52 navigation with a query is served from the cached index and the request URL is not rewritten", async () => {
+  const w = makeWorld(); await w.install(); w.netLog.length = 0; w.online = false;
+  const r = await w.fetch("/?utm_source=x&lang=ja", { mode: "navigate" }); assert.ok(r.handled); assert.strictEqual(r.response.status, 200); assert.strictEqual(w.netLog.length, 0);
+  assert.ok(/ignoreSearch: true/.test(SW_SRC) && !/handleNavigation[\s\S]{0,200}canonicalKey/.test(SW_SRC));
+});
+test("53 navigation with the shell evicted keeps its full query string on the network request", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).clear(); w.netLog.length = 0;
+  await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.deepStrictEqual(w.netLog, [ORIGIN + "/?a=1&b=2"]);
+});
+test("54 unrelated caches are untouched by shell and language-pack requests", async () => {
+  const w = makeWorld({ caches: ["sofrim-yamim-v3", "other"] }); await w.install(); await w.activate();
+  const before = ["sofrim-yamim-v3", "other"].map((n) => w.stores.get(n).size);
+  await w.fetch("/songs/it.js?v=1"); await w.fetch("/app.js?v=2"); await w.fetch("/app.js?x=1");
+  assert.deepStrictEqual(["sofrim-yamim-v3", "other"].map((n) => w.stores.get(n).size), before);
+});
+test("55 Range requests on a shell file or pack with a query are not intercepted", async () => {
+  const w = makeWorld(); await w.install();
+  assert.strictEqual((await w.fetch("/app.js?v=1", { headers: { Range: "bytes=0-9" } })).handled, false);
+  assert.strictEqual((await w.fetch("/songs/ja.js?v=1", { headers: { Range: "bytes=0-9" } })).handled, false);
+});
+test("56 non-GET requests with a canonical query are not intercepted", async () => {
+  const w = makeWorld(); await w.install();
+  for (const m of ["POST", "PUT", "DELETE"]) assert.strictEqual((await w.fetch("/app.js?v=1", { method: m })).handled, false, m);
+});
+test("57 cross-origin requests (provider, analytics) with shell-like paths are not intercepted", async () => {
+  const w = makeWorld(); await w.install();
+  for (const u of ["https://www.youtube.com/app.js?v=1", "https://cdn.example.com/songs/ja.js", "https://www.google-analytics.com/index.html"])
+    assert.strictEqual((await w.fetch(u)).handled, false, u);
+});
+test("58 unknown paths with harmless queries are not intercepted (music/provider requests untouched)", async () => {
+  const w = makeWorld(); await w.install();
+  for (const u of ["/audio/x.mp3?v=1", "/api/search?q=a", "/songs/he.json?v=1", "/app.js.map"]) assert.strictEqual((await w.fetch(u)).handled, false, u);
+});
+test("59 stable-key policy is documented in code comments", () => { assert.ok(/STABLE-KEY POLICY \(MZ-222\)/.test(SW_SRC)); });
+
 async function runMocked() {
   for (const t of queue) { try { await t.fn(); passed++; console.log("ok   - " + t.name); } catch (e) { failed++; console.log("FAIL - " + t.name + "\n       " + (e && e.stack || e).toString().split("\n").slice(0, 4).join("\n       ")); } }
   console.log("\nMOCKED CASES: " + (failed ? "FAILED " + failed + "/" + queue.length : "ALL PASSED " + passed + "/" + queue.length));
