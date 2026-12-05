@@ -1116,7 +1116,51 @@
     saveState();
     if (sessionStore) sessionStore.complete({ outcome: "finished" });
     showFinale();
+    renderHistory();
   }
+
+  // ---- integration: opt-in local records (MZ-208 results history + MZ-209 achievements), one switch ----
+  var finaleTracker = null;
+  try { finaleTracker = window.MuzikaGameFinale ? window.MuzikaGameFinale.createTracker({ storage: window.localStorage }) : null; } catch (e) { finaleTracker = null; }
+  var hEls = { optIn: document.getElementById("historyOptIn"), list: document.getElementById("historyList"),
+    empty: document.getElementById("historyEmpty"), clear: document.getElementById("historyClear") };
+  var MODE_LABEL = { classic: "modeClassic", artist: "modeArtist", year: "modeYear", decade: "modeDecade", timed: "modeTimed", tournament: "modeTournament" };
+  function recordsOptIn() { try { return !!(sessionStore && sessionStore.analyticsView().historyOptIn); } catch (e) { return false; } }
+  function renderHistory() {
+    if (!hEls.list || !sessionStore) return;
+    var items = [];
+    try { items = sessionStore.listHistory() || []; } catch (e) { items = []; }
+    if (hEls.optIn) hEls.optIn.checked = recordsOptIn();
+    hEls.list.textContent = "";
+    items.forEach(function (h) {
+      var li = document.createElement("li");
+      var label = document.createElement("span");
+      var when = "";
+      try { when = new Date(h.completedAt).toLocaleDateString(uiLang()); } catch (e) { when = ""; }
+      label.textContent = when + " · " + t(MODE_LABEL[h.mode] || "modeClassic") + " · " + h.scores.join(" : ");
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "link-btn"; del.textContent = t("historyDelete");
+      del.setAttribute("aria-label", t("historyDelete") + ": " + label.textContent);
+      del.addEventListener("click", function () { sessionStore.deleteOne(h.id); renderHistory(); if (hEls.optIn) hEls.optIn.focus(); });
+      li.appendChild(label); li.appendChild(del); hEls.list.appendChild(li);
+    });
+    if (hEls.empty) hEls.empty.hidden = items.length > 0;
+    if (hEls.clear) hEls.clear.hidden = items.length === 0;
+  }
+  if (hEls.optIn) hEls.optIn.addEventListener("change", function () {
+    if (sessionStore) sessionStore.setHistoryOptIn(hEls.optIn.checked);
+    if (finaleTracker) finaleTracker.setOptIn(hEls.optIn.checked);
+    renderHistory();
+  });
+  if (hEls.clear) hEls.clear.addEventListener("click", function () {
+    // history + achievements only; the game in progress and the opt-in choice are kept
+    var keep = recordsOptIn();
+    if (sessionStore) { sessionStore.setHistoryOptIn(false); if (keep) sessionStore.setHistoryOptIn(true); }
+    if (finaleTracker) { finaleTracker.clear(); if (keep) finaleTracker.setOptIn(true); }
+    renderHistory();
+    if (hEls.optIn) hEls.optIn.focus();
+  });
+  renderHistory();
 
   function showFinale() {
     var F = window.MuzikaGameFinale;
@@ -1128,8 +1172,14 @@
     els.setup.hidden = true;
     els.scoreboard.hidden = true;
     mEls.finale.hidden = false;
-    finaleCtl = F.render(mEls.finale, { id: "m" + (state.rounds || 0) + "-" + monotonicNow() + "-" + Math.floor(Math.random() * 1e6), completed: true, groups: groups }, {
-      lang: uiLang(),
+    var summary = { id: "m" + (state.rounds || 0) + "-" + monotonicNow() + "-" + Math.floor(Math.random() * 1e6), completed: true, groups: groups };
+    var achievements = null;
+    if (finaleTracker && finaleTracker.status().optIn) { // opt-in only; idempotent per summary id
+      var rec = finaleTracker.record(summary);
+      achievements = { streak: rec.status.streak, unlocked: rec.newlyUnlocked };
+    }
+    finaleCtl = F.render(mEls.finale, summary, {
+      lang: uiLang(), achievements: achievements,
       onReplay: function () { replay(); },
       onShare: function () { shareScore(); }
     });

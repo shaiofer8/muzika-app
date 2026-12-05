@@ -106,6 +106,13 @@
               <button type="button" class="link-btn" id="scoreShareFallbackWa">WhatsApp</button>
             </div>
           </div>
+          <details class="history-box" id="historyBox">
+            <summary data-i18n="historyTitle">תוצאות שמורות</summary>
+            <label class="history-optin"><input type="checkbox" id="historyOptIn"> <span data-i18n="historyOptIn">לשמור תוצאות והישגים במכשיר הזה</span></label>
+            <p class="history-empty" id="historyEmpty" data-i18n="historyEmpty">אין עדיין תוצאות שמורות</p>
+            <ul class="history-list" id="historyList"></ul>
+            <button type="button" class="link-btn" id="historyClear" hidden data-i18n="historyClear">מחיקת הכול</button>
+          </details>
         </div>
         <div class="score-finale" id="scoreFinale" hidden></div>
       </div>

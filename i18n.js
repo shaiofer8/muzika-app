@@ -508,4 +508,26 @@
       modeLabel: "Chế độ chơi", modeClassic: "Cổ điển", modeArtist: "Đoán nghệ sĩ", modeYear: "Đoán năm", modeDecade: "Đoán thập niên", modeTimed: "Tính giờ", modeTournament: "Giải đấu", modeUnavailable: "Không khả dụng: các bài hát hiện tại chưa có năm đã xác minh", packLabel: "Gói sự kiện", packNone: "Không dùng gói", packInsufficient: "Không đủ bài hát phù hợp cho gói này. Hãy chọn gói khác hoặc chơi cổ điển.", timerOption: "{n} giây", resumeTitle: "Tiếp tục ván gần nhất?", resumeBtn: "Tiếp tục", resumeNew: "Ván mới", endGameBtn: "Kết thúc ván", endGameConfirm: "Kết thúc ván ngay bây giờ?", modeWaitPlay: "Chỉ ghi điểm được sau khi bài hát bắt đầu phát.", modeOnePoint: "Mỗi vòng một điểm.", sessionSaveFail: "Không thể lưu tiến trình trên thiết bị này.", teamsAtLimit: "Tối đa 12 đội.",
     },
   };
+  // Integration: opt-in local records (results history + achievements), 15 locales.
+  var RECORD_TEXT = {
+    he: { historyTitle: "תוצאות שמורות", historyOptIn: "לשמור תוצאות והישגים במכשיר הזה", historyEmpty: "אין עדיין תוצאות שמורות", historyClear: "מחיקת הכול", historyDelete: "מחיקה" },
+    en: { historyTitle: "Saved results", historyOptIn: "Save results and achievements on this device", historyEmpty: "No saved results yet", historyClear: "Clear all", historyDelete: "Delete" },
+    es: { historyTitle: "Resultados guardados", historyOptIn: "Guardar resultados y logros en este dispositivo", historyEmpty: "Aún no hay resultados guardados", historyClear: "Borrar todo", historyDelete: "Borrar" },
+    ar: { historyTitle: "النتائج المحفوظة", historyOptIn: "حفظ النتائج والإنجازات على هذا الجهاز", historyEmpty: "لا توجد نتائج محفوظة بعد", historyClear: "حذف الكل", historyDelete: "حذف" },
+    ru: { historyTitle: "Сохранённые результаты", historyOptIn: "Сохранять результаты и достижения на этом устройстве", historyEmpty: "Сохранённых результатов пока нет", historyClear: "Удалить всё", historyDelete: "Удалить" },
+    fr: { historyTitle: "Résultats enregistrés", historyOptIn: "Enregistrer résultats et succès sur cet appareil", historyEmpty: "Aucun résultat enregistré", historyClear: "Tout effacer", historyDelete: "Supprimer" },
+    pt: { historyTitle: "Resultados salvos", historyOptIn: "Salvar resultados e conquistas neste dispositivo", historyEmpty: "Ainda não há resultados salvos", historyClear: "Apagar tudo", historyDelete: "Apagar" },
+    de: { historyTitle: "Gespeicherte Ergebnisse", historyOptIn: "Ergebnisse und Erfolge auf diesem Gerät speichern", historyEmpty: "Noch keine gespeicherten Ergebnisse", historyClear: "Alles löschen", historyDelete: "Löschen" },
+    it: { historyTitle: "Risultati salvati", historyOptIn: "Salva risultati e traguardi su questo dispositivo", historyEmpty: "Nessun risultato salvato", historyClear: "Cancella tutto", historyDelete: "Elimina" },
+    tr: { historyTitle: "Kayıtlı sonuçlar", historyOptIn: "Sonuçları ve başarıları bu cihazda kaydet", historyEmpty: "Henüz kayıtlı sonuç yok", historyClear: "Tümünü sil", historyDelete: "Sil" },
+    zh: { historyTitle: "已保存的结果", historyOptIn: "在此设备上保存结果和成就", historyEmpty: "还没有已保存的结果", historyClear: "全部清除", historyDelete: "删除" },
+    hi: { historyTitle: "सहेजे गए नतीजे", historyOptIn: "इस डिवाइस पर नतीजे और उपलब्धियाँ सहेजें", historyEmpty: "अभी कोई सहेजा गया नतीजा नहीं", historyClear: "सब मिटाएँ", historyDelete: "मिटाएँ" },
+    ja: { historyTitle: "保存した結果", historyOptIn: "この端末に結果と実績を保存する", historyEmpty: "保存した結果はまだありません", historyClear: "すべて削除", historyDelete: "削除" },
+    ko: { historyTitle: "저장된 결과", historyOptIn: "이 기기에 결과와 업적 저장", historyEmpty: "아직 저장된 결과가 없습니다", historyClear: "모두 삭제", historyDelete: "삭제" },
+    vi: { historyTitle: "Kết quả đã lưu", historyOptIn: "Lưu kết quả và thành tích trên thiết bị này", historyEmpty: "Chưa có kết quả nào được lưu", historyClear: "Xóa tất cả", historyDelete: "Xóa" }
+  };
+  Object.keys(RECORD_TEXT).forEach(function (code) {
+    if (!window.I18N[code]) return;
+    Object.keys(RECORD_TEXT[code]).forEach(function (k) { window.I18N[code][k] = RECORD_TEXT[code][k]; });
+  });
 })();

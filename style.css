@@ -1948,3 +1948,15 @@ body {
 .score-finale { min-inline-size: 0; }
 #endGameBtn { min-block-size: 44px; min-inline-size: 44px; }
 .stepper-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ===== Integration: opt-in local records (results history + achievements) in the score dialog ===== */
+.history-box { margin-block-start: 10px; font-size: 0.9375rem; }
+.history-box summary { display: flex; align-items: center; min-block-size: 44px; cursor: pointer; }
+.history-optin { display: flex; align-items: center; gap: 8px; min-block-size: 44px; overflow-wrap: anywhere; }
+.history-optin input { inline-size: 24px; block-size: 24px; flex: none; }
+.history-empty { margin-block: 4px; }
+.history-empty[hidden] { display: none; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.history-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
+.history-list .link-btn, #historyClear { min-block-size: 44px; min-inline-size: 44px; }
+#historyClear[hidden] { display: none; }
