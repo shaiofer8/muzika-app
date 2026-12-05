@@ -64,6 +64,19 @@ t("08 mz201 --browser exits NON-ZERO (2) and says BLOCKED when no browser is ava
   assert.ok(!/BROWSER ACCEPTANCE: PASSED/.test(r.stdout));
 });
 
+const TIMED_TEAM2_SCORE = "(function(){var s=document.querySelectorAll('.team-chip-score');return s.length===2&&s[0].textContent==='0'&&s[1].textContent==='1'})()";
+t("09 timed score assertion distinguishes correct, wrong-team and missing points", () => {
+  function check(scores) {
+    return vm.runInNewContext(TIMED_TEAM2_SCORE, {
+      document: { querySelectorAll: () => scores.map(textContent => ({textContent})) }
+    });
+  }
+  assert.strictEqual(check(["0", "1"]), true);
+  [["0", "0"], ["1", "0"], ["1", "1"], ["0", "2"], ["0"], [], ["0", "1", "0"]].forEach(scores => {
+    assert.strictEqual(check(scores), false, JSON.stringify(scores));
+  });
+});
+
 console.log("\nSTATIC CASES: " + pass + " passed, " + fail + " failed");
 
 // ------------------------------------------------------------------ fixture catalogue (local provider fixture)
@@ -240,7 +253,7 @@ async function browser() {
       await evalIn("__yt('onStateChange',1)");
       expect(await waitFor("MuzikaSessionUi.view().remainingMs<" + r0, 3000), L + " C: clock runs while playing");
       await evalIn("__click('.team-chip-plus',1)");
-      expect(await evalIn("__txt('.team-chip-score',1)||document.querySelectorAll('.team-chip-score')[1].textContent==='1'"), L + " C: point awarded while playing");
+      expect(await evalIn(TIMED_TEAM2_SCORE), L + " C: exactly one point awarded to team 2 while playing");
       await evalIn("__click('.team-chip-plus',0)");
       expect(await waitFor("__txt('#modeStatus')===I18N[" + JSON.stringify(l) + "].modeOnePoint", 1500), L + " C: one point per round enforced");
       await evalIn("__yt('onStateChange',3)"); await sleep(700);
