@@ -1598,8 +1598,20 @@ body {
   color: var(--text-muted);
 }
 
-.team-bar--3 .team-chip-plus { min-inline-size: 38px; }
-.team-bar--3 .team-chip-info { padding-inline: 6px; }
+/* Two or three teams: the name is stacked above the score, so it gets the whole cell width (no clipping at 320px) and +1 keeps a real touch target. */
+.team-bar--2 .team-chip-info,
+.team-bar--3 .team-chip-info { flex-direction: column; justify-content: center; gap: 0; padding-inline: 4px; }
+.team-bar--2 .team-chip--1 .team-chip-info { flex-direction: column; }
+.team-bar--2 .team-chip-name,
+.team-bar--3 .team-chip-name { max-inline-size: 100%; line-height: 1.25; }
+.team-bar--2 .team-chip-score { font-size: 1.2rem; }
+.team-bar--3 .team-chip-score { font-size: 1.1rem; white-space: nowrap; }
+.team-bar--2 .team-chip-plus { min-inline-size: 44px; padding-inline: 4px; }
+.team-bar--3 .team-chip-plus { min-inline-size: 40px; padding-inline: 2px; }
+.team-bar--3 .team-chip-info { padding-inline: 2px; }
+@media (max-width: 400px) {
+  .team-bar { margin-inline: -8px; inline-size: calc(100% + 16px); }
+}
 
 .team-bar-more {
   flex: 1 1 auto;
@@ -1656,3 +1668,295 @@ body {
   .screen-short .sleeve .video-frame,
   .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
+
+
+/* Share fallback panel (manual copy + deliberate WhatsApp open) */
+.share-fallback {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+  max-inline-size: 420px;
+  margin-inline: auto;
+  padding: 12px;
+  border: 1px solid var(--accent-a);
+  border-radius: 14px;
+  text-align: start;
+}
+
+.share-fallback[hidden] {
+  display: none;
+}
+
+.share-fallback-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.share-fallback-text {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-a);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  resize: none;
+  unicode-bidi: plaintext;
+}
+
+.share-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.share-fallback-actions .link-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.share-status {
+  min-block-size: 1.2em;
+  margin: 0;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* MZ-103: playback status + retry (readable size, >=44px touch target) */
+.play-status {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.play-status[hidden],
+.retry-btn[hidden] { display: none; }
+.play-status[data-state="unavailable"],
+.play-status[data-state="offline"] { border-color: var(--accent-c); }
+.retry-btn { min-block-size: 44px; inline-size: 100%; }
+
+
+/* ===== MZ-104: match strip (target progress, undo, rematch) under the team bar ===== */
+.match-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.match-strip[hidden],
+.match-status[hidden] { display: none; }
+
+.match-status {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.match-status-text {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.match-track {
+  display: block;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--border-soft);
+  overflow: hidden;
+}
+
+.match-fill {
+  display: block;
+  block-size: 100%;
+  inline-size: 0;
+  background: var(--accent-a);
+  transition: inline-size 240ms var(--ease);
+}
+
+.match-strip--won .match-fill { background: var(--success); }
+.match-strip--won .match-status-text { color: var(--success); }
+
+.match-btn {
+  flex: 0 1 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.match-btn[hidden] { display: none; }
+.match-btn:disabled { opacity: 0.45; cursor: default; }
+.match-btn--primary { border-color: var(--accent-a); background: var(--accent-wash); }
+
+.match-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+
+.match-target .modal-label { margin: 0; }
+
+.match-select {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.match-select:focus-visible,
+.match-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#scoreUndoBtn:disabled { opacity: 0.45; }
+
+@media (max-height: 680px) {
+  .match-btn { min-block-size: 44px; }
+  .match-status-text { font-size: 0.8125rem; }
+}
+
+/* MZ-101: first-game activation — round badge and dismissible host/guest tip */
+.round-badge { display: inline-block; margin: 0 auto 6px; padding: 2px 12px; border-radius: 999px; font-size: 0.9375rem; font-weight: 700; background: rgba(255,255,255,0.12); }
+.round-badge[hidden], .role-tip[hidden] { display: none; }
+.role-tip { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: rgba(124,58,237,0.22); max-inline-size: 100%; box-sizing: border-box; }
+.role-tip-text { flex: 1; margin: 0; font-size: 0.9375rem; line-height: 1.4; overflow-wrap: anywhere; }
+.role-tip-close { flex: none; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 1.4rem; cursor: pointer; }
+
+/* ===== MZ-202: touch targets >= 44x44 CSS px for every scoring control; the popup scrolls instead of shrinking ===== */
+.team-bar--3 .team-chip-plus { min-inline-size: 44px; padding-inline: 2px; }
+.team-chip-plus { min-inline-size: 44px; min-block-size: 44px; }
+.team-bar-more { min-block-size: 44px; }
+@media (max-height: 680px) {
+  .team-chip-plus { min-block-size: 44px; min-inline-size: 44px; }
+  .team-bar-more { min-block-size: 44px; }
+}
+.team-chip-info { min-block-size: 44px; }
+.modal-overlay { overflow: hidden; }
+.modal { max-block-size: 100%; overflow-y: auto; overflow-x: hidden; }
+.score-controls .score-btn,
+.score-rows:has(> :nth-child(7)) .score-btn,
+.score-rows:has(> :nth-child(9)) .score-btn,
+.modal:has(.score-rows > :nth-child(9)) .modal-close,
+.modal-close {
+  inline-size: 44px;
+  block-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+.score-row .team-name-input,
+.score-rows:has(> :nth-child(7)) .team-name-input,
+.score-rows:has(> :nth-child(9)) .team-name-input {
+  min-block-size: 44px;
+  block-size: auto;
+}
+.score-rows:has(> :nth-child(7)) .score-row,
+.score-rows:has(> :nth-child(9)) .score-row { padding: 3px 6px; }
+.score-rows:has(> :nth-child(7)),
+.score-rows:has(> :nth-child(9)) { gap: 6px; }
+.scoreboard-actions .link-btn,
+.scoreboard-actions .danger-btn,
+.modal:has(.score-rows > :nth-child(9)) .scoreboard-actions .link-btn,
+.modal:has(.score-rows > :nth-child(9)) .scoreboard-actions .danger-btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+/* Three action buttons per row get cramped in narrow popups: two columns, text may wrap, never mid-word clipped. */
+@media (max-width: 420px) {
+  .scoreboard-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.score-value { min-inline-size: 2.2ch; }
+.score-row .score-value { overflow-wrap: normal; }
+.stepper-btn, .match-select, .primary-btn { min-block-size: 44px; min-inline-size: 44px; }
+/* Short landscape: header stays reachable while the rows scroll. */
+.modal-header { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); padding-block: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Extremely narrow (200% zoom of a 412px phone = 206 CSS px): stack instead of squeezing names to a few pixels. */
+@media (max-width: 280px) {
+  .team-bar { flex-wrap: wrap; }
+  .team-bar .team-chip { flex: 1 1 100%; }
+  .team-bar .team-vs { display: none; }
+  .team-bar--2 .team-chip--1 { flex-direction: row; }
+  .score-row, .score-row:nth-child(n) { grid-template-columns: minmax(0, 1fr); }
+  .score-row .score-controls { justify-content: center; }
+}
+/* MZ-205: challenge exit + created-challenge row (touch targets >= 44px, text >= 14px) */
+.challenge-exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 6px auto 0;
+  font-size: 0.95rem;
+}
+.challenge-exit[hidden],
+.challenge-made[hidden] { display: none; }
+.challenge-made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.challenge-made .link-btn { min-height: 44px; }
+#challengeBtn { min-height: 44px; }
+/* Integration: the share/hide buttons sit in the same row as #challengeBtn - same 44px floor so the row is consistent and tappable. */
+.secondary-actions .share-btn, .secondary-actions .yt-link { min-height: 44px; }
+
+/* ===== MZ-225: optional modes, event packs, resume banner, finale host (>=44px targets, >=14px text, logical properties) ===== */
+.mode-setup { display: grid; gap: 6px; margin-block: 10px; min-inline-size: 0; }
+.mode-setup .match-select { inline-size: 100%; max-inline-size: 100%; min-block-size: 44px; box-sizing: border-box; }
+.mode-note, .teams-limit-note { margin: 0; font-size: 0.875rem; line-height: 1.35; overflow-wrap: anywhere; color: var(--muted, #bdc8df); }
+.mode-note[hidden], .teams-limit-note[hidden], .mode-timer[hidden], .resume-banner[hidden], .mode-status[hidden], .score-finale[hidden] { display: none; }
+.mode-timer { display: grid; gap: 6px; }
+.mode-status { margin: 6px 0; padding: 8px 12px; border-radius: 12px; font-size: 0.9375rem; line-height: 1.4; background: rgba(124, 58, 237, 0.22); overflow-wrap: anywhere; }
+.resume-banner { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border-radius: 14px; background: rgba(124, 58, 237, 0.28); box-sizing: border-box; max-inline-size: 100%; }
+.resume-title { margin: 0; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.resume-detail { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.resume-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.resume-actions .primary-btn, .resume-actions .link-btn { min-block-size: 44px; min-inline-size: 44px; flex: 1 1 8rem; }
+.score-finale { min-inline-size: 0; }
+#endGameBtn { min-block-size: 44px; min-inline-size: 44px; }
+.stepper-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ===== Integration: opt-in local records (results history + achievements) in the score dialog ===== */
+.history-box { margin-block-start: 10px; font-size: 0.9375rem; }
+.history-box summary { display: flex; align-items: center; min-block-size: 44px; cursor: pointer; }
+.history-optin { display: flex; align-items: center; gap: 8px; min-block-size: 44px; overflow-wrap: anywhere; }
+.history-optin input { inline-size: 24px; block-size: 24px; flex: none; }
+.history-empty { margin-block: 4px; }
+.history-empty[hidden] { display: none; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.history-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
+.history-list .link-btn, #historyClear { min-block-size: 44px; min-inline-size: 44px; }
+#historyClear[hidden] { display: none; }
