@@ -365,6 +365,25 @@ test("44 service worker cache name unchanged (no new shell assets were added)", 
   assert.ok((Number((/muzika-app-v(\d+)/.exec(read("service-worker.js")) || [0, 0])[1]) >= 37), "SW cache version must be >= v37 (bumped at least once since MZ-205 base)");
 });
 
+// The current matrix has 4 configurations: 11 checks each, plus a second-profile check in two.
+var REQUIRED_BROWSER_CHECKS = 46;
+function browserExit(result) {
+  if (result && result.blocked === true) return 2;
+  if (!result || !Number.isInteger(result.passed) || !Number.isInteger(result.failed) ||
+      result.passed < 0 || result.failed !== 0 || result.passed !== REQUIRED_BROWSER_CHECKS) return 1;
+  return 0;
+}
+test("45 requested browser smoke fails closed when blocked, incomplete or failed", function () {
+  assert.strictEqual(browserExit({ blocked: true, passed: 0, failed: 0 }), 2);
+  assert.strictEqual(browserExit({ passed: 0, failed: 0 }), 1);
+  assert.strictEqual(browserExit({ passed: 45, failed: 0 }), 1);
+  assert.strictEqual(browserExit({ passed: 46, failed: 1 }), 1);
+  assert.strictEqual(browserExit({ passed: 47, failed: 0 }), 1);
+  assert.strictEqual(browserExit({ passed: 46, failed: 0 }), 0);
+  assert.strictEqual(browserExit({ passed: "46", failed: 0 }), 1);
+  assert.strictEqual(browserExit(null), 1);
+});
+
 // ---------------------------------------------------------------- runner
 (async function main() {
   var passed = 0, failed = 0;
@@ -373,7 +392,14 @@ test("44 service worker cache name unchanged (no new shell assets were added)", 
     catch (e) { failed++; console.log("FAIL - " + queue[i].name + "\n       " + String(e && e.stack || e).split("\n").slice(0, 4).join("\n       ")); }
   }
   if (process.argv.indexOf("--browser") !== -1) {
-    var b = await browserSmoke();
+    var b;
+    try { b = await browserSmoke(); }
+    catch (e) { console.log("BROWSER SMOKE ERROR: " + String(e && e.stack || e)); process.exit(1); }
+    var code = browserExit(b);
+    if (failed || code !== 0) {
+      console.log("BROWSER SMOKE: " + (code === 2 ? "BLOCKED" : "FAILED or INCOMPLETE") + " - acceptance not passed");
+      process.exit(failed ? 1 : code);
+    }
     failed += b.failed; passed += b.passed;
   } else console.log("browser smoke: NOT RUN (pass --browser)");
   console.log(failed ? "FAILED " + passed + "/" + (passed + failed) : "ALL PASSED " + passed + "/" + passed);
@@ -386,10 +412,10 @@ test("44 service worker cache name unchanged (no new shell assets were added)", 
 // no share is sent (navigator.share removed, clipboard rejected -> the manual panel is the observed outcome).
 async function browserSmoke() {
   var os = require("os"), http = require("http"), cp = require("child_process");
-  var exe = [process.env.MUZIKA_BROWSER, "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  var exe = process.env.MUZIKA_NO_BROWSER === "1" ? null : [process.env.MUZIKA_BROWSER, "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
     "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].filter(Boolean).find(function (f) { try { return fs.existsSync(f); } catch (e) { return false; } });
-  if (!exe || typeof WebSocket !== "function") { console.log("BROWSER SMOKE: BLOCKED (no Chromium-based browser or no global WebSocket) - not a pass"); return { passed: 0, failed: 0 }; }
+  if (!exe || typeof WebSocket !== "function") { console.log("BROWSER SMOKE: BLOCKED (no Chromium-based browser or no global WebSocket) - not a pass"); return { blocked: true, passed: 0, failed: 0 }; }
   var MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
   var srv = http.createServer(function (req, rsp) {
     var p = decodeURIComponent(req.url.split("?")[0]); if (p === "/") p = "/index.html";
@@ -404,13 +430,14 @@ async function browserSmoke() {
   var proc = cp.spawn(exe, ["--headless=new", "--remote-debugging-port=" + dbg, "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-gpu",
     "--disable-extensions", "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", "about:blank"], { stdio: "ignore" });
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  var target = null;
-  for (var i = 0; i < 100 && !target; i++) {
+  var target = null, launchError = false;
+  proc.on("error", function () { launchError = true; });
+  for (var i = 0; i < 100 && !target && !launchError && proc.exitCode === null; i++) {
     try { var list = await (await fetch("http://127.0.0.1:" + dbg + "/json/list")).json(); target = list.find(function (t) { return t.type === "page"; }); } catch (e) { /* not up yet */ }
     if (!target) await sleep(200);
   }
   var cleanup = function () { try { proc.kill(); } catch (e) { /* gone */ } try { srv.close(); } catch (e) { /* closed */ } };
-  if (!target) { cleanup(); console.log("BROWSER SMOKE: BLOCKED (no debugging endpoint) - not a pass"); return { passed: 0, failed: 0 }; }
+  if (!target) { cleanup(); console.log("BROWSER SMOKE: BLOCKED (no debugging endpoint) - not a pass"); return { blocked: true, passed: 0, failed: 0 }; }
   var ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise(function (r, j) { ws.onopen = r; ws.onerror = j; });
   var id = 0, calls = new Map(), handlers = {};
   ws.onmessage = function (m) {
