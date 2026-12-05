@@ -1979,11 +1979,3 @@ body {
 .history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .history-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
 .history-list .link-btn, #historyClear { min-block-size: 44px; min-inline-size: 44px; }
-.finale-slot { position: relative; margin-block-start: 8px; }
-.finale-slot[hidden] { display: none; }
-.finale-close {
-  position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 2;
-  min-inline-size: 44px; min-block-size: 44px; border: 0; border-radius: 10px;
-  background: transparent; color: #fff; font-size: 1.4rem; cursor: pointer;
-}
-.finale-slot .mzf-title { padding-inline-end: 44px; }
