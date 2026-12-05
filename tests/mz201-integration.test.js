@@ -531,10 +531,18 @@ test("40 no real network: gtag script is the only external script reference (exi
   const bad = urls.filter((u) => !allowed.test(u)); assert.deepStrictEqual(bad, []);
   assert.ok(!/\bfetch\(|XMLHttpRequest|sendBeacon/.test(code));
 });
-test("41 song data untouched: this candidate changes no songs/tools/docs/android files (git diff vs pinned base)", () => {
-  let out = "";
-  try { out = require("child_process").execFileSync("git", ["diff", "--name-only", "35e524d5bf23b34d8e0e13a4c5464a69e50ecadc", "HEAD"], { cwd: ROOT }).toString(); } catch (e) { return; /* not a git checkout: nothing to verify */ }
-  out.split("\n").filter(Boolean).forEach((f) => assert.ok(!/^(songs|tools|docs|_bmad|android|app)\//.test(f) && !/\.(aab|apk|gradle)$/.test(f), "forbidden path changed: " + f));
+// The historical task base is correct on its development branch. A release
+// merge must pin its *current production* parent, which may contain later
+// legitimate SongAgent updates. Compare the actual staged/working tree, not
+// HEAD alone; an absent/invalid base must never silently pass.
+test("41 protected paths untouched relative to the pinned candidate or release base", () => {
+  const git = require("child_process").execFileSync;
+  const base = process.env.MUZIKA_SCOPE_BASE || "35e524d5bf23b34d8e0e13a4c5464a69e50ecadc";
+  assert.ok(/^[a-f0-9]{40}$/.test(base), "MUZIKA_SCOPE_BASE must be an exact commit SHA");
+  assert.strictEqual(git("git", ["rev-parse", "--verify", base + "^{commit}"], { cwd: ROOT, encoding: "utf8" }).trim(), base);
+  git("git", ["merge-base", "--is-ancestor", base, "HEAD"], { cwd: ROOT, stdio: "pipe" });
+  const out = git("git", ["diff", "--name-only", "-z", base, "--"], { cwd: ROOT, encoding: "utf8" });
+  out.split("\0").filter(Boolean).forEach((f) => assert.ok(!/^(songs|tools|docs|_bmad[^/]*|android|app|\.github)\//.test(f) && !/\.(aab|apk|gradle)$/.test(f) && !/^(CNAME|ads\.txt|app-ads\.txt|twa-manifest\.json)$/.test(f), "forbidden path changed: " + f));
 });
 test("42 catalog audit stays read-only: audit module never writes files or requires network/child_process", () => {
   const src = read("tests/mz105-catalog-audit.js");
