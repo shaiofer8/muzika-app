@@ -536,7 +536,7 @@ window.SONGS_BY_LANG.de = [
   { title: "Eins, zwei, Polizei", artist: "Mo-Do", year: 1994, youtubeId: "kFjJFaHwS7U" },
   { title: "Kleiner Satellit", artist: "Blümchen", year: 1996, youtubeId: "kMUuqB4xc6s" },
   { title: "Die längste Single der Welt", artist: "Wolfgang Petry", year: 1997, youtubeId: "I1vDlaBh0QU" },
-  { title: "Guildo hat euch lieb!", artist: "Guildo Horn und die Orthopädischen Strümpfe", year: 1998 },
+  { title: "Guildo hat euch lieb!", artist: "Guildo Horn und die Orthopädischen Strümpfe", year: 1998, status: "no_match", reason: "no_artist_title_match" },
   { title: "Die Flut", artist: "Witt / Heppner", year: 1998, youtubeId: "jVnmusVr_NI" },
   { title: "Das Modell", artist: "Rammstein", year: 1997, youtubeId: "pnjmtowYkOg" },
   { title: "Ich weiß, was du brauchst", artist: "Kerstin Ott & Maite Kelly", year: 2026, youtubeId: "eN8avVVelSc" },
