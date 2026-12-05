@@ -1127,7 +1127,7 @@
   var MODE_LABEL = { classic: "modeClassic", artist: "modeArtist", year: "modeYear", decade: "modeDecade", timed: "modeTimed", tournament: "modeTournament" };
   function recordsOptIn() { try { return !!(sessionStore && sessionStore.analyticsView().historyOptIn); } catch (e) { return false; } }
   function renderHistory() {
-    if (!hEls.list || !sessionStore) return;
+    if (!hEls || !hEls.list || !sessionStore) return; // also before this block ran (e.g. a match completing during init)
     var items = [];
     try { items = sessionStore.listHistory() || []; } catch (e) { items = []; }
     if (hEls.optIn) hEls.optIn.checked = recordsOptIn();
