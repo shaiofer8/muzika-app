@@ -588,7 +588,7 @@
   var openerKey = null;
   var inertSaved = [];
   var historyPushed = false;
-  var FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+  var FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary, [tabindex]:not([tabindex='-1'])";
 
   function visibleFocusables() {
     var list = els.overlay.querySelectorAll(FOCUSABLE);
@@ -596,7 +596,11 @@
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
       var hiddenUp = false;
-      for (var p = el; p && p !== els.overlay; p = p.parentElement) if (p.hidden) { hiddenUp = true; break; }
+      for (var p = el; p && p !== els.overlay; p = p.parentElement) {
+        if (p.hidden) { hiddenUp = true; break; }
+        // content of a closed <details> is not focusable (its own <summary> is)
+        if (p.tagName === "DETAILS" && !p.open && p !== el && !(el.tagName === "SUMMARY" && el.parentElement === p)) { hiddenUp = true; break; }
+      }
       if (!hiddenUp) out.push(el);
     }
     return out;
