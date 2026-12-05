@@ -59,17 +59,6 @@
       </div>
 
       <div class="modal-body">
-        <div class="game-options" id="gameOptions">
-          <label class="modal-label" for="gameModeSelect" data-i18n="gameMode">מצב משחק</label>
-          <select class="match-select" id="gameModeSelect"></select>
-          <div class="game-option-row" id="timerRow" hidden>
-            <label class="modal-label" for="timerSelect" data-i18n="timerLabel">זמן למשחק</label>
-            <select class="match-select" id="timerSelect"></select>
-          </div>
-          <label class="modal-label" for="eventPackSelect" data-i18n="eventPack">חבילת אירוע</label>
-          <select class="match-select" id="eventPackSelect"></select>
-          <p class="share-status pack-status" id="packStatus" role="status" aria-live="polite"></p>
-        </div>
         <div class="match-target">
           <label class="modal-label" for="matchTargetSelect" data-i18n="matchTargetLabel">יעד למשחק</label>
           <select class="match-select" id="matchTargetSelect"></select>
@@ -102,13 +91,6 @@
               <button type="button" class="link-btn" id="scoreShareFallbackWa">WhatsApp</button>
             </div>
           </div>
-          <details class="history-box" id="historyBox">
-            <summary data-i18n="historyTitle">תוצאות שמורות</summary>
-            <label class="history-optin"><input type="checkbox" id="historyOptIn"> <span data-i18n="historyOptIn">לשמור תוצאות במכשיר הזה</span></label>
-            <p class="history-empty" id="historyEmpty" data-i18n="historyEmpty">אין עדיין תוצאות שמורות</p>
-            <ul class="history-list" id="historyList"></ul>
-            <button type="button" class="link-btn" id="historyClear" hidden data-i18n="historyClear">מחיקת הכול</button>
-          </details>
         </div>
       </div>
     </div>
@@ -151,13 +133,6 @@
   </header>
 
   <main class="sleeve">
-    <div class="resume-banner" id="resumeBanner" role="region" aria-labelledby="resumeText" hidden>
-      <p class="resume-text" id="resumeText" data-i18n="resumeQ">ממשיכים את המשחק הקודם</p>
-      <div class="resume-actions">
-        <button type="button" class="link-btn" id="resumeYes" data-i18n="resumeYes">להמשיך</button>
-        <button type="button" class="link-btn" id="resumeNew" data-i18n="resumeNew">משחק חדש</button>
-      </div>
-    </div>
     <div class="now-row">
       <div class="visualizer" aria-hidden="true">
         <span class="bar"></span>
@@ -187,7 +162,6 @@
     </div>
 
     <div class="team-bar team-bar--2" id="teamBar"></div>
-    <p class="mode-status" id="modeStatus" role="status" aria-live="polite" hidden></p>
 
     <div class="match-strip" id="matchStrip" hidden>
       <div class="match-status" hidden>
@@ -236,11 +210,6 @@
   <script src="app.js"></script>
   <script src="score.js"></script>
   <script src="share.js"></script>
-  <script src="gameModes.js"></script>
-  <script src="gameModesAdapter.js"></script>
-  <script src="eventPacks.js"></script>
-  <script src="sessionStore.js"></script>
-  <script src="modeController.js"></script>
   <script src="lang.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
