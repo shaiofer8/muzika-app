@@ -92,13 +92,13 @@ t("10 final score persistence: winning point, failed final save, opt-out and non
     cut("  function persist(", "  function checkResume()"),
     cut("  function onMatchComplete() {", "  // ---- integration: opt-in")
   ].join("\n");
-  function run(opt, failAtWin, liveMode) {
-    const ctx = vm.createContext({ SS, opt, failAtWin, liveMode });
+  function run(opt, failAtWin, liveMode, n=2, winner=0) {
+    const ctx = vm.createContext({ SS, opt, failAtWin, liveMode, n, winner });
     return JSON.parse(vm.runInContext(`
       const data = new Map(), storage = {
         getItem: k => data.has(k) ? data.get(k) : null,
         setItem: (k,v) => {
-          if (failAtWin && k === SS.KEYS.active && state.scores[0] === 5) {
+          if (failAtWin && k === SS.KEYS.active && state.scores[winner] === 5) {
             const e = new Error("quota"); e.name = "QuotaExceededError"; throw e;
           }
           data.set(k, String(v));
@@ -106,8 +106,8 @@ t("10 final score persistence: winning point, failed final save, opt-out and non
         removeItem: k => data.delete(k)
       };
       const localStorage = storage, STORAGE_KEY = "legacy", MAX_SCORE = 9999;
-      const state = { configured:false, matchDone:false, teamCount:2, scores:[0,0],
-        names:["A","B"], customNames:[true,true], target:5, rounds:0, undo:null };
+      const state = { configured:false, matchDone:false, teamCount:n, scores:Array(n).fill(0),
+        names:Array.from({length:n},(_,i)=>"Team "+i), customNames:Array(n).fill(true), target:5, rounds:0, undo:null };
       let tick = 1000;
       const sessionStore = SS.create({storage, now:() => ++tick});
       const live = liveMode ? {view:{opened:4}} : null;
@@ -123,7 +123,8 @@ t("10 final score persistence: winning point, failed final save, opt-out and non
         state.configured = true; state.scores = [4,0]; saveState();
         state.scores = [5,0]; onMatchComplete();
       } else {
-        for (let i=0;i<5;i++) changeScore(0,1,"test");
+        if (winner !== 0) for (let i=0;i<2;i++) changeScore(0,1,"test");
+        for (let i=0;i<5;i++) changeScore(winner,1,"test");
       }
       JSON.stringify({finale, history:sessionStore.listHistory(), active:sessionStore.load(),
         warning:mEls.status.textContent});
@@ -144,6 +145,29 @@ t("10 final score persistence: winning point, failed final save, opt-out and non
   const live = run(true,false,true);
   assert.deepStrictEqual(live.history[0].scores,[5,0]);
   assert.strictEqual(live.history[0].mode,"artist");
+  for (const n of [1,2,6,8,12]) {
+    const winner = n - 1, expected = Array(n).fill(0);
+    if (winner !== 0) expected[0] = 2;
+    expected[winner] = 5;
+    const previous = expected.slice();
+    previous[winner] = 4;
+    for (const [opt, failAtWin] of [[true,false],[false,false],[true,true]]) {
+      const result = run(opt,failAtWin,false,n,winner);
+      assert.deepStrictEqual(result.finale,expected);
+      if (failAtWin) {
+        assert.deepStrictEqual(result.history,[]);
+        assert.deepStrictEqual(result.active.session.scores,previous);
+        assert.strictEqual(result.warning,"sessionSaveFail");
+      } else {
+        assert.strictEqual(result.active.status,"none");
+        assert.strictEqual(result.history.length,opt ? 1 : 0);
+        if (opt) {
+          assert.deepStrictEqual(result.history[0].scores,expected);
+          assert.strictEqual(result.history[0].teamCount,n);
+        }
+      }
+    }
+  }
 });
 
 console.log("\nSTATIC CASES: " + pass + " passed, " + fail + " failed");
