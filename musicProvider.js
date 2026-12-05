@@ -82,6 +82,7 @@
     var container = null;
     var frameEl = null;
     var mounted = false;   // true בין play() ל-stop()
+    var bufferingNow = false; // MZ-225: mid-song stall after playback started
     var isPlaying = false; // true כשקיבלנו onStateChange:1 (ניגון התחיל)
     var fallbackTimer = null;
     var currentSong = null;
@@ -123,8 +124,16 @@
         if (data.event === "onStateChange") {
           if (data.info === 1 && !isPlaying) {
             isPlaying = true;
+            bufferingNow = false;
             clearFallbackTimer();
             emit("muzika:playing");
+          } else if (data.info === 1 && bufferingNow) {
+            // MZ-225: playback resumed after a stall - timed modes only count playing time.
+            bufferingNow = false;
+            emit("muzika:resumed");
+          } else if (data.info === 3 && isPlaying && !bufferingNow) {
+            bufferingNow = true;
+            emit("muzika:buffering");
           }
         } else if (data.event === "onError") {
           // 100 = סרטון לא קיים/הוסר, 101/150 = הטמעה חסומה ע"י הבעלים
@@ -154,6 +163,7 @@
         round++;
         var myRound = round;
         isPlaying = false;
+        bufferingNow = false;
         frameLoaded = false;
         currentSong = song;
         container.innerHTML = ""; // iframe אחד לכל היותר: הקודם מוסר לפני יצירת החדש

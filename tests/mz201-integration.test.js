@@ -555,6 +555,7 @@ async function runVm() {
 // every other request (YouTube embed, gtag, fonts) is failed by the CDP Fetch domain AND by --host-resolver-rules.
 // Provider events are injected as synthetic MessageEvents from the real iframe's contentWindow (no provider is contacted).
 function findBrowser() {
+  if (process.env.MUZIKA_NO_BROWSER === "1") return null; // deterministic regression hook: simulates "no browser installed"
   const c = [process.env.MUZIKA_BROWSER, "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
     "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].filter(Boolean);
@@ -694,7 +695,7 @@ async function runBrowser() {
     await evalIn("document.getElementById('howtoPlay').click();1");
     expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&!document.getElementById('roleTip').hidden&&!document.getElementById('roundBadge').hidden", 3000), label + ": one tap -> round 1 + tip + badge");
     m = await evalIn("window.__measure()"); expect(m.overflowX <= 0 && m.small.length === 0 && m.clipped.length === 0, label + ": first round layout " + JSON.stringify(m.small.concat(m.clipped).slice(0, 3)));
-    for (let i = 0; i < 4; i++) { await sleep(150); await evalIn("window.__yt('onError',150)"); await sleep(60); }
+    for (let i = 0; i < 4; i++) { await sleep(500); await evalIn("window.__yt('onError',150)"); await sleep(60); }
     expect(await waitFor("MuzikaApp.getPlayState()==='unavailable'", 2500), label + ": bounded failures -> unavailable");
     expect(await evalIn("document.querySelectorAll('#retryBtn').length===1&&!document.getElementById('retryBtn').hidden&&!document.getElementById('playStatus').hidden"), label + ": one visible retry control + status");
     m = await evalIn("window.__measure()"); expect(m.overflowX <= 0 && m.small.length === 0 && m.clipped.length === 0, label + ": unavailable layout " + JSON.stringify(m.small.concat(m.clipped).slice(0, 3)));
@@ -748,14 +749,19 @@ async function runBrowser() {
   try { ws.close(); } catch (e) { /* ignore */ }
   proc.kill(); cand.srv.close(); base.srv.close();
   try { fs.rmSync(baseDir, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* temp cleanup best effort */ }
-  return { failed: bad };
+  return { failed: bad, checks, loads, expectedLoads: WIDTHS.length * LANGS.length * GROUPS.length + WIDTHS.length * 2, widths: WIDTHS.slice(), langs: LANGS.slice() };
 }
 
 (async () => {
   await runVm();
   let code = failed ? 1 : 0;
   if (process.argv.includes("--browser")) {
-    try { const r = await runBrowser(); if (r && r.failed) code = 1; } catch (e) { console.log("BROWSER ACCEPTANCE ERROR: " + (e && e.stack || e)); code = 1; }
+    try {
+      const r = await runBrowser();
+      // A browser run only counts as acceptance with real PASS evidence: not blocked, no failure, a non-empty and complete matrix.
+      if (!r || r.blocked) { console.log("BROWSER ACCEPTANCE: BLOCKED - exit code 2 (never reported as success)"); code = code || 2; }
+      else if (r.failed || !(r.checks > 0) || r.loads < r.expectedLoads || r.widths.indexOf(320) < 0 || r.widths.indexOf(360) < 0 || r.widths.indexOf(412) < 0 || r.langs.indexOf("he") < 0 || r.langs.indexOf("en") < 0) { console.log("BROWSER ACCEPTANCE: INCOMPLETE OR FAILED - exit code 1"); code = 1; }
+    } catch (e) { console.log("BROWSER ACCEPTANCE ERROR: " + (e && e.stack || e)); code = 1; }
   } else console.log("browser acceptance: NOT RUN (pass --browser)");
   process.exit(code);
 })();

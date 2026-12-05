@@ -29,6 +29,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="gameFinale.css" />
 </head>
 <body>
   <noscript data-i18n="noscript">הדף הזה זקוק ל-JavaScript כדי לבחור ולנגן שירים. אנא הפעילו JavaScript בדפדפן.</noscript>
@@ -70,6 +71,19 @@
             <span class="stepper-value" id="teamCountValue">2</span>
             <button type="button" class="stepper-btn" id="teamCountPlus" data-i18n-aria="teamsPlusAria" aria-label="עוד קבוצות">+</button>
           </div>
+          <p class="teams-limit-note" id="teamsLimitNote" role="status" aria-live="polite" hidden data-i18n="teamsAtLimit">מקסימום 12 קבוצות.</p>
+          <div class="mode-setup">
+            <label class="modal-label" for="gameModeSelect" data-i18n="modeLabel">מצב משחק</label>
+            <select class="match-select" id="gameModeSelect"></select>
+            <p class="mode-note" id="modeNote" role="status" aria-live="polite" hidden></p>
+            <div class="mode-timer" id="timerRow" hidden>
+              <label class="modal-label" for="timerSelect" data-i18n="modeTimed">משחק מוגבל בזמן</label>
+              <select class="match-select" id="timerSelect"></select>
+            </div>
+            <label class="modal-label" for="eventPackSelect" data-i18n="packLabel">חבילת אירוע</label>
+            <select class="match-select" id="eventPackSelect"></select>
+            <p class="mode-note" id="packNote" role="status" aria-live="polite" hidden></p>
+          </div>
           <button type="button" class="primary-btn" id="startScoringBtn" data-i18n="startScoring">התחלת ניקוד</button>
         </div>
 
@@ -79,6 +93,7 @@
             <button type="button" class="link-btn" id="reconfigureBtn" data-i18n="reconfigure">שינוי מספר קבוצות</button>
             <button type="button" class="link-btn" id="scoreUndoBtn" disabled data-i18n="undoBtn">ביטול</button>
             <button type="button" class="link-btn" id="scoreRematchBtn" data-i18n="rematchBtn">משחק חוזר</button>
+            <button type="button" class="link-btn" id="endGameBtn" hidden data-i18n="endGameBtn">סיום המשחק</button>
             <button type="button" class="link-btn" id="shareScoreBtn" data-i18n="shareResult">שתף תוצאה</button>
             <button type="button" class="danger-btn" id="resetScoresBtn" data-i18n="resetScores">איפוס ניקוד</button>
           </div>
@@ -92,6 +107,7 @@
             </div>
           </div>
         </div>
+        <div class="score-finale" id="scoreFinale" hidden></div>
       </div>
     </div>
   </div>
@@ -161,6 +177,15 @@
       <button type="button" class="role-tip-close" id="roleTipClose" data-i18n-aria="tipDismiss" aria-label="הבנתי">×</button>
     </div>
 
+    <div class="resume-banner" id="resumeBanner" role="group" aria-labelledby="resumeTitle" hidden>
+      <p class="resume-title" id="resumeTitle" data-i18n="resumeTitle">להמשיך את המשחק האחרון?</p>
+      <p class="resume-detail" id="resumeDetail"></p>
+      <div class="resume-actions">
+        <button type="button" class="primary-btn" id="resumeYesBtn" data-i18n="resumeBtn">המשך</button>
+        <button type="button" class="link-btn" id="resumeNewBtn" data-i18n="resumeNew">משחק חדש</button>
+      </div>
+    </div>
+    <p class="mode-status" id="modeStatus" role="status" aria-live="polite" hidden></p>
     <div class="team-bar team-bar--2" id="teamBar"></div>
 
     <div class="match-strip" id="matchStrip" hidden>
@@ -208,6 +233,11 @@
   <script src="musicProvider.js"></script>
   <script src="shuffleEngine.js"></script>
   <script src="app.js"></script>
+  <script src="gameModes.js"></script>
+  <script src="gameModesAdapter.js"></script>
+  <script src="eventPacks.js"></script>
+  <script src="sessionStore.js"></script>
+  <script src="gameFinale.js"></script>
   <script src="score.js"></script>
   <script src="share.js"></script>
   <script src="lang.js"></script>

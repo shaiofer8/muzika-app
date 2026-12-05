@@ -1932,3 +1932,19 @@ body {
 #challengeBtn { min-height: 44px; }
 /* Integration: the share/hide buttons sit in the same row as #challengeBtn - same 44px floor so the row is consistent and tappable. */
 .secondary-actions .share-btn, .secondary-actions .yt-link { min-height: 44px; }
+
+/* ===== MZ-225: optional modes, event packs, resume banner, finale host (>=44px targets, >=14px text, logical properties) ===== */
+.mode-setup { display: grid; gap: 6px; margin-block: 10px; min-inline-size: 0; }
+.mode-setup .match-select { inline-size: 100%; max-inline-size: 100%; min-block-size: 44px; box-sizing: border-box; }
+.mode-note, .teams-limit-note { margin: 0; font-size: 0.875rem; line-height: 1.35; overflow-wrap: anywhere; color: var(--muted, #bdc8df); }
+.mode-note[hidden], .teams-limit-note[hidden], .mode-timer[hidden], .resume-banner[hidden], .mode-status[hidden], .score-finale[hidden] { display: none; }
+.mode-timer { display: grid; gap: 6px; }
+.mode-status { margin: 6px 0; padding: 8px 12px; border-radius: 12px; font-size: 0.9375rem; line-height: 1.4; background: rgba(124, 58, 237, 0.22); overflow-wrap: anywhere; }
+.resume-banner { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border-radius: 14px; background: rgba(124, 58, 237, 0.28); box-sizing: border-box; max-inline-size: 100%; }
+.resume-title { margin: 0; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.resume-detail { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.resume-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.resume-actions .primary-btn, .resume-actions .link-btn { min-block-size: 44px; min-inline-size: 44px; flex: 1 1 8rem; }
+.score-finale { min-inline-size: 0; }
+#endGameBtn { min-block-size: 44px; min-inline-size: 44px; }
+.stepper-btn:disabled { opacity: 0.45; cursor: not-allowed; }
