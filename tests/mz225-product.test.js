@@ -77,6 +77,75 @@ t("09 timed score assertion distinguishes correct, wrong-team and missing points
   });
 });
 
+t("10 final score persistence: winning point, failed final save, opt-out and non-classic mode", () => {
+  const SS = require("../sessionStore.js");
+  function cut(a, b) {
+    const i = SCORE.indexOf(a), j = SCORE.indexOf(b, i + a.length);
+    assert.ok(i >= 0 && j > i, a);
+    return SCORE.slice(i, j);
+  }
+  // Real score lifecycle and session store; fake only UI, clock and Storage.
+  const source = [
+    cut("  function saveState() {", "  var state ="),
+    cut("  function maxScore() {", "  function progress()"),
+    cut("  function changeScore(idx, delta, source) {", "  // Reverts only"),
+    cut("  function persist(", "  function checkResume()"),
+    cut("  function onMatchComplete() {", "  // ---- integration: opt-in")
+  ].join("\n");
+  function run(opt, failAtWin, liveMode) {
+    const ctx = vm.createContext({ SS, opt, failAtWin, liveMode });
+    return JSON.parse(vm.runInContext(`
+      const data = new Map(), storage = {
+        getItem: k => data.has(k) ? data.get(k) : null,
+        setItem: (k,v) => {
+          if (failAtWin && k === SS.KEYS.active && state.scores[0] === 5) {
+            const e = new Error("quota"); e.name = "QuotaExceededError"; throw e;
+          }
+          data.set(k, String(v));
+        },
+        removeItem: k => data.delete(k)
+      };
+      const localStorage = storage, STORAGE_KEY = "legacy", MAX_SCORE = 9999;
+      const state = { configured:false, matchDone:false, teamCount:2, scores:[0,0],
+        names:["A","B"], customNames:[true,true], target:5, rounds:0, undo:null };
+      let tick = 1000;
+      const sessionStore = SS.create({storage, now:() => ++tick});
+      const live = liveMode ? {view:{opened:4}} : null;
+      const modeCfg = {mode:liveMode ? "artist" : "classic", seconds:60, pack:""};
+      const pendingResume = null, mEls = {status:{hidden:true,textContent:""}};
+      const hooks = {change(){}}, track = () => {}, uiLang = () => "en", t = x => x;
+      const say = msg => {mEls.status.hidden = !msg; mEls.status.textContent = msg;};
+      let finale = null;
+      const showFinale = () => {finale = state.scores.slice();}, renderHistory = () => {};
+      ${source}
+      if (opt && !sessionStore.setHistoryOptIn(true).ok) throw Error("opt-in failed");
+      if (liveMode) {
+        state.configured = true; state.scores = [4,0]; saveState();
+        state.scores = [5,0]; onMatchComplete();
+      } else {
+        for (let i=0;i<5;i++) changeScore(0,1,"test");
+      }
+      JSON.stringify({finale, history:sessionStore.listHistory(), active:sessionStore.load(),
+        warning:mEls.status.textContent});
+    `, ctx));
+  }
+  const ok = run(true,false,false);
+  assert.deepStrictEqual(ok.history[0].scores,[5,0]);
+  assert.strictEqual(ok.active.status,"none");
+  assert.deepStrictEqual(ok.finale,[5,0]);
+  const failed = run(true,true,false);
+  assert.deepStrictEqual(failed.history,[]);
+  assert.deepStrictEqual(failed.active.session.scores,[4,0]);
+  assert.strictEqual(failed.warning,"sessionSaveFail");
+  assert.deepStrictEqual(failed.finale,[5,0]);
+  const off = run(false,false,false);
+  assert.deepStrictEqual(off.history,[]);
+  assert.strictEqual(off.active.status,"none");
+  const live = run(true,false,true);
+  assert.deepStrictEqual(live.history[0].scores,[5,0]);
+  assert.strictEqual(live.history[0].mode,"artist");
+});
+
 console.log("\nSTATIC CASES: " + pass + " passed, " + fail + " failed");
 
 // ------------------------------------------------------------------ fixture catalogue (local provider fixture)
@@ -202,8 +271,10 @@ async function browser() {
       await evalIn("__set('#matchTargetSelect','5')");
       await evalIn("__click('#scoreOpenBtn')"); await sleep(100);
       await evalIn("__set('#matchTargetSelect','5');__click('#scoreCloseBtn')");
+      expect(await evalIn("MuzikaSessionStore.create({storage:localStorage,now:Date.now}).setHistoryOptIn(true).ok===true"), L + " A: history opt-in for final score");
       await evalIn("for(var i=0;i<4;i++)__click('.team-chip-plus',0)");
       expect(await waitFor("__vis('#scoreFinale .mzf-root')", 2500), L + " A: finale shown when the target is reached");
+      expect(await evalIn("(function(){var h=MuzikaSessionStore.create({storage:localStorage,now:Date.now}).listHistory();return h.length===1&&h[0].scores.join(',')==='5,0'})()"), L + " A: history includes the winning point exactly once");
       expect(await evalIn("document.getElementById('scoreFinale').contains(document.activeElement)"), L + " A: focus moved into the finale");
       await layout(L + " A finale");
       await evalIn("__click('#scoreFinale .mzf-btn-primary')");

@@ -1024,8 +1024,8 @@
   });
 
   // ---- local session continuity (sessionStore) ----
-  function persist() {
-    if (!sessionStore || pendingResume || !state.configured || state.matchDone) return;
+  function persist(finalScore) {
+    if (!sessionStore || pendingResume || !state.configured || (state.matchDone && finalScore !== true)) return;
     var groups = [];
     for (var i = 0; i < state.teamCount; i++) groups.push({ name: String(state.names[i] || "").slice(0, 24), custom: !!state.customNames[i] });
     var lang = uiLang();
@@ -1036,6 +1036,7 @@
     });
     if (!res.ok) say(t("sessionSaveFail"), true);
     else if (mEls.status && !mEls.status.hidden && mEls.status.textContent === t("sessionSaveFail")) say("");
+    return res;
   }
 
   function checkResume() {
@@ -1114,7 +1115,14 @@
   function onMatchComplete() {
     state.matchDone = true;
     saveState();
-    if (sessionStore) sessionStore.complete({ outcome: "finished" });
+    // Persist the winning point before consuming the active session. Never complete stale data.
+    if (sessionStore) {
+      var saved = persist(true);
+      if (saved && saved.ok && saved.gameId) {
+        var finished = sessionStore.complete({ gameId: saved.gameId, outcome: "finished" });
+        if (!finished.ok || finished.historyReason) say(t("sessionSaveFail"), true);
+      }
+    }
     showFinale();
     renderHistory();
   }
