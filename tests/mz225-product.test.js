@@ -170,6 +170,20 @@ t("10 final score persistence: winning point, failed final save, opt-out and non
   }
 });
 
+t("11 MZ-227 negative control: the Arabic provider fixture validator accepts the fixture and rejects malformed provider data", () => {
+  const good = arabicFixtureSongs().map((x) => Object.assign({}, x)); // (validateSongs is defined below as a hoisted function)
+  assert.strictEqual(validateSongs(good), true);
+  assert.strictEqual(validateSongs(malformedArabicSongs()), false);
+  [null, {}, [], [null], good.slice(0, 5), good.map((x, i) => i ? x : Object.assign({}, x, { youtubeId: "bad" })), good.map((x, i) => i ? x : Object.assign({}, x, { title: " " })), good.map((x, i) => i ? x : Object.assign({}, x, { youtubeId: good[1].youtubeId }))].forEach((bad, i) => assert.strictEqual(validateSongs(bad), false, "malformed case " + i));
+  assert.ok(good.every((x) => /[\u0600-\u06FF]/.test(x.title)), "fixture titles are Arabic script");
+});
+t("12 MZ-227 negative control: with no browser the Arabic acceptance reports BLOCKED and exits 2 (never 0)", () => {
+  if (process.env.MZ227_CHILD === "1") return;
+  const r = cp.spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { MUZIKA_NO_BROWSER: "1", MZ227_CHILD: "1" }), encoding: "utf8", timeout: 120000 });
+  assert.strictEqual(r.status, 2, "exit " + r.status + (r.stdout || "").slice(-300));
+  assert.ok(/BROWSER ACCEPTANCE: BLOCKED/.test(r.stdout) && !/BROWSER ACCEPTANCE: PASSED/.test(r.stdout));
+});
+
 console.log("\nSTATIC CASES: " + pass + " passed, " + fail + " failed");
 
 // ------------------------------------------------------------------ fixture catalogue (local provider fixture)
@@ -177,6 +191,18 @@ function fixtureSongs() {
   const out = [];
   for (let i = 0; i < 36; i++) out.push({ title: "Fixture Song " + i, artist: "Fixture Artist " + (i % 12), year: 1970 + i, yearVerified: i < 30, youtubeId: "fx" + String(i).padStart(9, "0") });
   return out;
+}
+// MZ-227: synthetic Arabic provider fixture (harness only, no catalog files) + a validator that must reject malformed provider data.
+function arabicFixtureSongs() {
+  const out = [];
+  for (let i = 0; i < 36; i++) out.push({ title: "أغنية تجريبية " + i, artist: "فنان تجريبي " + (i % 12), year: 1970 + i, yearVerified: i < 30, youtubeId: "ar" + String(i).padStart(9, "0") });
+  return out;
+}
+function malformedArabicSongs() { return [{ title: 5, artist: {}, youtubeId: 7 }, { title: "بلا معرف", artist: "فنان" }, { title: "", artist: "", youtubeId: "short" }]; }
+function validateSongs(list) {
+  if (!Array.isArray(list) || list.length < 12) return false;
+  const ids = new Set();
+  return list.every((s) => s && typeof s === "object" && typeof s.title === "string" && s.title.trim() && typeof s.artist === "string" && s.artist.trim() && typeof s.youtubeId === "string" && /^[A-Za-z0-9_-]{11}$/.test(s.youtubeId) && !ids.has(s.youtubeId) && ids.add(s.youtubeId));
 }
 const FIXTURE_JS = (code) => "window.SONGS_BY_LANG=window.SONGS_BY_LANG||{};window.SONGS_BY_LANG." + code + "=" + JSON.stringify(fixtureSongs()) + ";";
 
@@ -190,11 +216,13 @@ async function browser() {
   const exe = findBrowser();
   if (!exe || typeof WebSocket !== "function") { console.log("BROWSER ACCEPTANCE: BLOCKED (no installed Chromium-based browser or no global WebSocket) - not a pass"); return { blocked: true }; }
   const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
+  let arMode = "good";
   const srv = await new Promise((res) => {
     const s = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split("?")[0]); if (p === "/") p = "/index.html";
       if (p === "/__blank") { rsp.writeHead(200, { "content-type": "text/html" }); return rsp.end("<!doctype html><title>blank</title>"); }
       const m = /^\/songs\/([a-z]{2})\.js$/.exec(p);
+      if (m && m[1] === "ar") { const list = arMode === "malformed" ? malformedArabicSongs() : arabicFixtureSongs(); if (arMode !== "malformed" && !validateSongs(list)) { rsp.writeHead(500); return rsp.end(); } rsp.writeHead(200, { "content-type": MIME[".js"], "cache-control": "no-store" }); return rsp.end("window.SONGS_BY_LANG=window.SONGS_BY_LANG||{};window.SONGS_BY_LANG.ar=" + JSON.stringify(list) + ";"); }
       if (m && (m[1] === "he" || m[1] === "en")) { rsp.writeHead(200, { "content-type": MIME[".js"], "cache-control": "no-store" }); return rsp.end(FIXTURE_JS(m[1])); }
       const f = path.join(ROOT, p);
       if (f.indexOf(ROOT) !== 0 || /^\/(songs|tools|docs|_bmad)/.test(p)) { rsp.writeHead(404); return rsp.end(); }
@@ -268,7 +296,7 @@ async function browser() {
   const WIDTHS = [320, 360, 412], LANGS = ["he", "en"];
   const t0 = Date.now(); let loads = 0;
   try {
-    for (const w of (process.env.MZ225_ONLY_H === "1" ? [] : WIDTHS)) for (const l of LANGS) { // MZ225_ONLY_H=1: debug aid, runs only section H
+    for (const w of (process.env.MZ225_ONLY_H === "1" || process.env.MZ227_ONLY_I === "1" ? [] : WIDTHS)) for (const l of LANGS) { // MZ225_ONLY_H=1: debug aid, runs only section H
       const L = w + "px/" + l; const RTL = l === "he";
       // ---- A. classic, zero setup: two teams, score, undo, share, target -> finale -> replay
       consoleErrors.length = 0; loads++;
@@ -459,9 +487,77 @@ async function browser() {
       }
     }
 
+    // ---- I (MZ-227). non-Latin locale (Arabic, RTL) at 320px: language select, two-team match, provider error -> skip, give-up -> retry, score once, reload, no stale callbacks / overflow
+    { const L = "320px/ar I"; const AR = "ar"; const arTitle = "(function(){var m=/embed\\/(ar\\d{9})/.exec((document.querySelector('#videoFrame iframe')||{}).src||'');return m?'أغنية تجريبية '+Number(m[1].slice(2)):null})()";
+      const arOk = "(function(){var t=document.getElementById('songTitle').textContent;return /^أغنية تجريبية \\d+$/.test(t)&&t===" + arTitle + "})()";
+      arMode = "good"; consoleErrors.length = 0; loads++;
+      await open({ "muzika-howto-v2": "1", "muzika-lang-v3": "he" }, 320);
+      await evalIn("MuzikaLang.set('ar');1");
+      await waitFor("document.documentElement.dir==='rtl'&&document.documentElement.lang==='ar'", 1500);
+      let viaUi = true;
+      if (!(await evalIn("document.documentElement.lang==='ar'"))) { viaUi = false; await evalIn("localStorage.setItem('muzika-lang-v3','ar');1"); await open({}, 320, { keepStorage: true }); }
+      expect(await waitFor("document.documentElement.lang==='ar'&&document.documentElement.dir==='rtl'", 3000), L + ": Arabic selected, dir=rtl");
+      expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&" + arOk, 4000), L + ": first round ready from the Arabic fixture; host-visible title matches the playing video");
+      expect(await evalIn("document.querySelectorAll('.team-chip').length===2"), L + ": two-team match by default");
+      // provider error -> auto skip; the stale callback from the replaced iframe must not skip again
+      await sleep(900); // let the (blocked) iframe fire its load event so the provider accepts events from it
+      const oldWin = await evalIn("(function(){window.__oldWin=document.querySelector('#videoFrame iframe').contentWindow;return window.__oldWin?1:0})()");
+      const t1 = await evalIn("__txt('#songTitle')");
+      await evalIn("__yt('onError',150)");
+      expect(await waitFor("(function(){var f=document.querySelectorAll('#videoFrame iframe');return f.length===1&&__txt('#songTitle')!==" + JSON.stringify(t1) + "})()", 3000), L + ": provider error skips to a different song with exactly one iframe");
+      const t2 = await evalIn("__txt('#songTitle')"); await sleep(300);
+      await evalIn("(function(){window.dispatchEvent(new MessageEvent('message',{origin:'https://www.youtube.com',source:window.__oldWin,data:JSON.stringify({event:'onError',info:150})}))})()");
+      await sleep(400);
+      expect(await evalIn("__txt('#songTitle')===" + JSON.stringify(t2) + "&&" + arOk), L + ": stale error callback from the replaced player is ignored (" + oldWin + ")");
+      // three more consecutive errors exhaust the auto-skip budget -> unavailable + retry
+      for (let i = 0; i < 4; i++) { await sleep(900); await evalIn("__yt('onError',101)"); }
+      expect(await waitFor("document.body.getAttribute('data-play-state')==='unavailable'&&__vis('#retryBtn')", 3000), L + ": after repeated provider errors the app stops honestly and offers Retry");
+      expect(await evalIn("__txt('#playStatus')===I18N.ar.statusUnavailable"), L + ": Arabic unavailable message shown");
+      await layout(L + " provider error");
+      await evalIn("__click('#retryBtn')");
+      expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&document.body.getAttribute('data-play-state')!=='unavailable'", 3000), L + ": Retry replays the song");
+      await sleep(200); await evalIn("__yt('onStateChange',1)");
+      expect(await waitFor("MuzikaApp.getPlayState()==='playing'&&" + arOk, 2500), L + ": playing after retry with the correct title");
+      // two-team artist match, one point once
+      await evalIn("__click('#scoreOpenBtn')");
+      await evalIn("__set('#gameModeSelect','artist');__click('#startScoringBtn')");
+      expect(await waitFor("MuzikaSessionUi.view()&&MuzikaSessionUi.view().phase==='round'&&MuzikaScore.getSessionInfo().live===true", 2500), L + ": two-team live match started");
+      await evalIn("__yt('onStateChange',1);__click('.score-btn.plus',0)");
+      expect(await evalIn("MuzikaSessionUi.view().scores.join()==='1,0'"), L + ": team 1 scored once");
+      await evalIn("__click('.score-btn.plus',0)"); await sleep(200);
+      expect(await evalIn("MuzikaSessionUi.view().scores.join()==='1,0'"), L + ": no double-count for the same round");
+      await layout(L + " scoreboard");
+      await evalIn("__click('#scoreCloseBtn')");
+      expect(await waitFor("(function(){var r=localStorage.getItem('muzika-session-v1');return !!r&&JSON.parse(JSON.parse(r).p).scores.join()==='1,0'})()", 2000), L + ": score stored once");
+      const titleBefore = await evalIn("__txt('#songTitle')");
+      expect(titleBefore && titleBefore.length > 1, L + ": host-visible title present before reload");
+      loads++;
+      await send("Page.reload"); await waitFor("document.readyState==='complete'"); await evalIn(HELPERS);
+      expect(await waitFor("__vis('#resumeBanner')", 4000), L + ": resume offered after reload");
+      expect(await evalIn("document.documentElement.lang==='ar'&&document.documentElement.dir==='rtl'"), L + ": still Arabic/RTL after reload");
+      await sleep(900);
+      expect(await evalIn("!document.querySelector('#videoFrame iframe')&&MuzikaApp.getPlayState()==='idle'"), L + ": no stale callback starts playback while resume is pending");
+      await layout(L + " resume banner");
+      await evalIn("__click('#resumeYesBtn')"); await sleep(600);
+      expect(await evalIn("document.querySelectorAll('.team-chip-score').length===2&&document.querySelectorAll('.team-chip-score')[0].textContent==='1'&&document.querySelectorAll('.team-chip-score')[1].textContent==='0'"), L + ": score preserved after reload");
+      await evalIn("__click('#primaryBtn')");
+      expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&" + arOk, 3500), L + ": next song after reload shows its correct Arabic title");
+      await evalIn("__yt('onStateChange',1)"); await sleep(300);
+      expect(await evalIn("(function(){var h=MuzikaSessionStore.create({storage:localStorage,now:Date.now}).listHistory();return h.length===0})()") && await evalIn("Array.prototype.map.call(document.querySelectorAll('.team-chip-score'),function(e){return e.textContent}).join()==='1,0'&&JSON.parse(JSON.parse(localStorage.getItem('muzika-session-v1')).p).scores.join()==='1,0'"), L + ": score (chips + stored record) unchanged by stale callbacks after reload; engine round counters restart by design");
+      await layout(L + " after reload");
+      expect(consoleErrors.length === 0, L + ": console errors " + consoleErrors.slice(0, 2).join(" | "));
+      // negative control in the browser: malformed provider data never yields a bogus song or an exception
+      arMode = "malformed"; consoleErrors.length = 0; loads++;
+      await open({ "muzika-howto-v2": "1", "muzika-lang-v3": "ar" }, 320);
+      await sleep(1200);
+      expect(await evalIn("!document.querySelector('#videoFrame iframe')"), L + " NEG: malformed provider data starts no playback");
+      expect(consoleErrors.length === 0, L + " NEG: malformed provider data raises no exception " + consoleErrors.slice(0, 2).join(" | "));
+      await layout(L + " NEG malformed");
+      arMode = "good"; }
+
     // ---- H. cache generation, old/new isolation, offline, recovery (service worker enabled)
     const cur = /muzika-app-v\d+/.exec(SW)[0];
-    for (const l of LANGS) {
+    for (const l of (process.env.MZ227_ONLY_I === "1" ? [] : LANGS)) { // MZ227_ONLY_I=1: debug aid, runs only section I
       loads++;
       await send("Network.setBypassServiceWorker", { bypass: false });
       await send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
