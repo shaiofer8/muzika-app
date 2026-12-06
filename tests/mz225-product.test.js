@@ -307,6 +307,14 @@ async function browser() {
       await evalIn("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
       expect(await waitFor("document.getElementById('scoreOverlay').hidden", 1500), L + " A: Escape closes the dialog");
       expect(consoleErrors.length === 0, L + " A: console errors " + consoleErrors.slice(0, 2).join(" | "));
+      // ---- A2 (MZ-226). locale switch + reload: the winning score stays in local history exactly once, and the first round is ready in the other locale
+      { const l2 = l === "he" ? "en" : "he"; loads++;
+        await evalIn("localStorage.setItem('muzika-lang-v3'," + JSON.stringify(l2) + ");1");
+        await open(BASE(l2), w, { keepStorage: true });
+        expect(await evalIn("document.documentElement.dir===" + JSON.stringify(l2 === "he" ? "rtl" : "ltr")), L + " A2: locale switched to " + l2);
+        expect(await waitFor("!!document.querySelector('#videoFrame iframe')&&__txt('#songTitle').length>1&&__txt('#songTitle')!=='—'", 4000), L + " A2: first round ready after locale switch + reload");
+        expect(await evalIn("(function(){var h=MuzikaSessionStore.create({storage:localStorage,now:Date.now}).listHistory();return h.length===1&&h[0].scores.join(',')==='5,0'})()"), L + " A2: winning score persisted exactly once across reload and locale switch");
+        expect(await evalIn("document.querySelectorAll('.team-chip').length===2&&Array.prototype.every.call(document.querySelectorAll('.team-chip-score'),function(e){return e.textContent==='0'})"), L + " A2: fresh two-team game after reload"); }
 
       // ---- B. failed session write keeps the prior record (classic scoring is unaffected)
       loads++;
