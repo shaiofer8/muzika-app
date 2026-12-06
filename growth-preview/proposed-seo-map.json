@@ -1,0 +1,53 @@
+{
+  "note": "Proposed canonical/hreflang for a FUTURE integration only. Not live; prototype pages are noindex.",
+  "pages": {
+    "he/music-party.html": {
+      "canonical": "https://muzika.sofrimyamim.com/he/music-party/",
+      "alternates": {
+        "he": "https://muzika.sofrimyamim.com/he/music-party/",
+        "en": "https://muzika.sofrimyamim.com/en/music-party/",
+        "x-default": "https://muzika.sofrimyamim.com/he/music-party/"
+      }
+    },
+    "en/music-party.html": {
+      "canonical": "https://muzika.sofrimyamim.com/en/music-party/",
+      "alternates": {
+        "he": "https://muzika.sofrimyamim.com/he/music-party/",
+        "en": "https://muzika.sofrimyamim.com/en/music-party/",
+        "x-default": "https://muzika.sofrimyamim.com/he/music-party/"
+      }
+    },
+    "he/family-game-night.html": {
+      "canonical": "https://muzika.sofrimyamim.com/he/family-game-night/",
+      "alternates": {
+        "he": "https://muzika.sofrimyamim.com/he/family-game-night/",
+        "en": "https://muzika.sofrimyamim.com/en/family-game-night/",
+        "x-default": "https://muzika.sofrimyamim.com/he/family-game-night/"
+      }
+    },
+    "en/family-game-night.html": {
+      "canonical": "https://muzika.sofrimyamim.com/en/family-game-night/",
+      "alternates": {
+        "he": "https://muzika.sofrimyamim.com/he/family-game-night/",
+        "en": "https://muzika.sofrimyamim.com/en/family-game-night/",
+        "x-default": "https://muzika.sofrimyamim.com/he/family-game-night/"
+      }
+    },
+    "he/team-activity.html": {
+      "canonical": "https://muzika.sofrimyamim.com/he/team-activity/",
+      "alternates": {
+        "he": "https://muzika.sofrimyamim.com/he/team-activity/",
+        "en": "https://muzika.sofrimyamim.com/en/team-activity/",
+        "x-default": "https://muzika.sofrimyamim.com/he/team-activity/"
+      }
+    },
+    "en/team-activity.html": {
+      "canonical": "https://muzika.sofrimyamim.com/en/team-activity/",
+      "alternates": {
+        "he": "https://muzika.sofrimyamim.com/he/team-activity/",
+        "en": "https://muzika.sofrimyamim.com/en/team-activity/",
+        "x-default": "https://muzika.sofrimyamim.com/he/team-activity/"
+      }
+    }
+  }
+}
