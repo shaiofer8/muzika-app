@@ -137,7 +137,9 @@ function decodeQr(m, size) {
   return Buffer.from(Array.from({ length: len }, (_, i) => parseInt(stream.substr(12 + i * 8, 8), 2))).toString("utf8");
 }
 const QR = require(path.join(GP, "qr-encode.js"));
-const svg = fs.readFileSync(path.join(GP, "assets/game-qr.svg"), "utf8");
+const svg = fs.readFileSync(path.join(GP, "assets/game-qr.svg"), "utf8").split("
+").join("
+");
 t("QR svg: shipped file equals a fresh local encode of the exact canonical URL", () => { assert.strictEqual(svg, QR.toSvg(QR.encode(GAME), GAME)); });
 t("QR decode (in-test decoder: both format copies, mask, RS syndromes, byte stream) yields exactly the canonical HTTPS URL", () => { const { m, size } = svgToMatrix(svg); assert.strictEqual(decodeQr(m, size), GAME); });
 t("QR negative control: a flipped data module is detected, not decoded as the URL", () => { const { m, size } = svgToMatrix(svg); m[14][14] ^= 1; let ok = true; try { ok = decodeQr(m, size) === GAME; } catch (e) { ok = false; } assert(!ok); });
