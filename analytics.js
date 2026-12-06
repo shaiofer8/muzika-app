@@ -1,11 +1,10 @@
-// analytics.js — עטיפת אנליטיקס דקה (spec-analytics). עדיין בלי SDK אמיתי
-// מחובר (זה דורש פרויקט Firebase/מזהה חשבון אמיתי מבעל החשבון) — track()
-// הוא נקודת החיבור היחידה, כך שחיבור SDK בפועל בעתיד לא ידרוש לגעת בשום
-// call-site אחר באפליקציה. עד אז: no-op שקט (לא שולח כלום החוצה), עם לוג
-// דיבאג אופציונלי מאחורי window.MUZIKA_DEBUG_ANALYTICS.
+// analytics.js — עטיפת אנליטיקס דקה (spec-analytics). track() הוא נקודת החיבור
+// היחידה ל-GA4 (window.gtag). לא אוסף/שולח שום מידע מזהה אישית (CAP-3).
 //
-// לא אוסף/שולח שום מידע מזהה אישית (CAP-3) — רק שמות אירועים + פרמטרים
-// מספריים/enum שמוגדרים כאן.
+// MZ-106 (candidate code, measurement contract v1): טקסונומיית אירועים אחת,
+// ממוספרת-גרסה ו-allowlist. פרמטרים מוגבלים בטיפוס/אורך ומנוקים; שמות שירים,
+// שמות קבוצות, מזהי מכשיר/משתמש ו-URL לעולם לא יוצאים מכאן. לא נוסף ספק,
+// מזהה מעקב או מזהה קבוע חדש (רק מונה קטן ב-localStorage, ללא מזהה).
 (function () {
   "use strict";
 
@@ -23,52 +22,255 @@
     document.head.appendChild(gtagScript);
   }
 
-  var sessionId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
-  var sessionStart = Date.now();
-  var songsThisSession = 0;
-  var finished = false;
+  var TAXONOMY_VERSION = 1;
+  var SESSION_TIMEOUT_MS = 30 * 60 * 1000; // hidden longer than this => next visible starts a NEW session
+  var DEDUPE_MS = 800;                       // duplicate-click guard per (event, source/method)
+  var FUNNEL_KEY = "muzika-funnel-v1";
+  var MAX_STR = 24;
+  var MAX_NUM = 1000000;
+  var DAY = 24 * 60 * 60 * 1000;
+
+  // spec: "n" integer clamped 0..MAX_NUM, "b" boolean, ["a","b"] enum, "s" short [a-z0-9_-] token
+  var EVENTS = {
+    // baseline events (names unchanged)
+    game_session_started: {},
+    onboarding_shown: {},
+    onboarding_play: {},
+    song_started: {},
+    next_song: {},
+    kids_mode_used: { enabled: "b" },
+    video_unavailable: {},
+    team_point: { source: "s", teams: "n" },
+    // sharing (MZ-102 outcomes). None of these claims delivery: "native_resolved" only means the OS share
+    // sheet promise resolved, and "fallback_opened" only means the user deliberately opened WhatsApp.
+    share_clicked: { source: ["invite", "score", "challenge"] },
+    share_native_resolved: { source: ["invite", "score", "challenge"] },
+    share_cancelled: { source: ["invite", "score", "challenge"] },
+    share_native_failed: { source: ["invite", "score", "challenge"] },
+    share_copied: { source: ["invite", "score", "challenge"], via: ["manual_panel"] },
+    share_copy_failed: { source: ["invite", "score", "challenge"] },
+    share_fallback_shown: { source: ["invite", "score", "challenge"], reason: ["no_native", "native_failed", "clipboard_rejected"] },
+    share_fallback_opened: { source: ["invite", "score", "challenge"], method: ["whatsapp"] },
+    // challenge funnel (MZ-205): intent (created/started/exit) is separate from results (link opened).
+    // No seed, language, pool size, names, scores or song data are ever sent.
+    challenge_created: {},
+    challenge_started: { role: ["sender"] },
+    challenge_link_opened: { same_setup: ["yes", "no"] },
+    challenge_exit_normal: {},
+    // playback recovery (MZ-103)
+    playback_retry: { state: ["retry", "offline", "unavailable", "loading", "playing", "idle", "empty"] },
+    playback_stalled: { reason: ["no-load", "no-start"], attempt: "n" },
+    // match lifecycle (MZ-104)
+    score_undo: { teams: "n" },
+    match_rematch: { teams: "n", target: "n" },
+    session_finished: { songs_per_session: "n", session_duration_ms: "n", rounds_distinct: "n", segment: "n" },
+    // new funnel events
+    session_start: { return_session: ["yes", "no", "unknown"], prior_sessions: "n", days_since_last: ["0", "1", "2_7", "8_plus", "unknown"], resumed: "b" },
+    first_round_playable: { ms_since_select: "n" },
+    round_playable: { round_index: "n", distinct_index: "n", replay: "b", ms_since_select: "n" },
+    answer_displayed: { trigger: ["auto", "reveal"] },
+    repeat_play: { distinct_rounds: "n" },
+    rounds_milestone: { distinct_rounds: "n" },
+    match_completed: { teams: "n", trigger: ["target", "timer", "host", "tournament"] }
+  };
+  // click-type events collapsed when repeated within DEDUPE_MS
+  var DEDUPED = { share_clicked: 1, onboarding_play: 1 };
+
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function clampNum(v) {
+    if (typeof v !== "number" || !isFinite(v)) return null;
+    v = Math.round(v);
+    return v < 0 ? 0 : v > MAX_NUM ? MAX_NUM : v;
+  }
+
+  // Returns sanitized params, or null when the event is not allowlisted.
+  // Unknown / mistyped params are dropped (never coerced).
+  function sanitize(name, params) {
+    if (typeof name !== "string" || !has(EVENTS, name)) return null;
+    var spec = EVENTS[name];
+    var out = {};
+    if (params && typeof params === "object") {
+      Object.keys(spec).forEach(function (k) {
+        if (!has(params, k)) return;
+        var v = params[k], t = spec[k];
+        if (t === "n") { var n = clampNum(v); if (n !== null) out[k] = n; }
+        else if (t === "b") { if (typeof v === "boolean") out[k] = v; }
+        else if (t === "s") {
+          if (typeof v === "string") {
+            // only clean short tokens pass; anything else (URLs, titles, free text) is dropped, not scrubbed
+            if (/^[A-Za-z0-9_-]{1,24}$/.test(v)) out[k] = v.toLowerCase();
+          }
+        } else if (Array.isArray(t)) {
+          if (typeof v === "string" && t.indexOf(v) !== -1) out[k] = v;
+        }
+      });
+    }
+    return out;
+  }
+
+  function now() { return Date.now(); }
+
+  // On-device counter blob only (no identifier). ok=false => storage unavailable => return metric "unknown".
+  function loadFunnel() {
+    try {
+      var raw = window.localStorage.getItem(FUNNEL_KEY);
+      if (!raw) return { ok: true, n: 0, last: null, f: 0 };
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== "object") return { ok: true, n: 0, last: null, f: 0 };
+      return { ok: true, n: clampNum(o.n) || 0, last: (typeof o.last === "number" && isFinite(o.last) && o.last > 0) ? o.last : null, f: o.f ? 1 : 0 };
+    } catch (e) { return { ok: false, n: 0, last: null, f: 0 }; }
+  }
+  function saveFunnel() {
+    if (!funnel.ok) return;
+    try { window.localStorage.setItem(FUNNEL_KEY, JSON.stringify({ n: Math.min(funnel.n, 999), last: funnel.last, f: funnel.f })); } catch (e) { /* unknown stays unknown */ }
+  }
+
+  var sessionId, sessionStart, segment, songsThisSession, finished, hiddenAt, funnel;
+  var selection, playedKeys, roundIndex, distinctRounds, milestoneSent, repeatSent;
+  var lastSent = {};
+
+  function newSessionId() { return now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
 
   function send(name, params) {
-    var payload = params || {};
-    payload.session_id = sessionId;
-
+    var clean = sanitize(name, params);
+    if (clean === null) return false; // invalid event: dropped, never sent
+    clean.session_id = sessionId;
+    clean.tv = TAXONOMY_VERSION;
     if (window.MUZIKA_DEBUG_ANALYTICS && window.console && console.log) {
-      console.log("[analytics]", name, payload);
+      console.log("[analytics]", name, clean);
     }
-
-    // נקודת חיבור עתידית ל-SDK אמיתי (למשל Firebase: gtag/firebase.analytics)
-    // — no-op היום כי window.gtag לא קיים באתר.
-    if (typeof window.gtag === "function") {
-      window.gtag("event", name, payload);
-    }
+    try {
+      if (typeof window.gtag === "function") window.gtag("event", name, clean);
+    } catch (e) { /* a broken provider must never break the game */ }
+    return true;
   }
 
   function track(name, params) {
-    send(name, params);
+    // Legacy raw provider signal from app.js: song_started is now emitted once per
+    // selection by providerPlaying(), so direct calls are ignored.
+    if (name === "song_started") return false;
+    if (has(DEDUPED, name)) {
+      var key = name + "|" + ((params && (params.source || params.method)) || "");
+      var t = now();
+      if (has(lastSent, key) && t - lastSent[key] < DEDUPE_MS) return false;
+      lastSent[key] = t;
+    }
+    return send(name, params);
   }
 
-  // נקרא ע"י app.js בכל מעבר לשיר חדש כתוצאה מפעולת משתמש (הבא/שיר אחר),
-  // כדי לחשב songs_per_session ב-session_finished.
-  function songAdvanced() {
-    songsThisSession += 1;
+  function startSession() {
+    sessionId = newSessionId();
+    sessionStart = now();
+    segment = 1;
+    songsThisSession = 0;
+    finished = false;
+    hiddenAt = null;
+    selection = null;
+    playedKeys = {};
+    roundIndex = 0;
+    distinctRounds = 0;
+    milestoneSent = false;
+    repeatSent = false;
+    funnel = loadFunnel();
+    var t = now(), ret = "unknown", days = "unknown";
+    if (funnel.ok) {
+      ret = funnel.n > 0 ? "yes" : "no";
+      if (funnel.last !== null) {
+        var d = Math.floor(t / DAY) - Math.floor(funnel.last / DAY);
+        days = d <= 0 ? "0" : d === 1 ? "1" : d <= 7 ? "2_7" : "8_plus";
+      }
+    }
+    send("session_start", { return_session: ret, prior_sessions: funnel.ok ? funnel.n : undefined, days_since_last: days, resumed: false });
+    if (funnel.ok) { funnel.n += 1; funnel.last = t; saveFunnel(); }
   }
+
+  function hashKey(str) { // in-memory only, never sent; for distinct/replay detection
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return String(h);
+  }
+
+  // app.js: a song was chosen and handed to the provider. Arms one activation slot.
+  function songSelected(key) {
+    selection = { key: hashKey(String(key || "")), t: now(), counted: false, answered: false };
+    return true;
+  }
+
+  // app.js: provider failed on the selection (skip). Disarms; late "playing" signals are stale.
+  function songFailed() {
+    selection = null;
+  }
+
+  // app.js: provider reported "playing". Only the first one after a selection counts;
+  // resume / buffering / stale repeats and signals with no selection are ignored.
+  function providerPlaying() {
+    if (!selection || selection.counted) return false;
+    selection.counted = true;
+    var ms = Math.max(0, now() - selection.t);
+    roundIndex += 1;
+    var replay = has(playedKeys, selection.key);
+    if (!replay) { playedKeys[selection.key] = 1; distinctRounds += 1; }
+    send("song_started", {});
+    if (!funnel.f) { funnel.f = 1; saveFunnel(); send("first_round_playable", { ms_since_select: ms }); }
+    send("round_playable", { round_index: roundIndex, distinct_index: distinctRounds, replay: replay, ms_since_select: ms });
+    if (!replay && distinctRounds === 2 && !repeatSent) { repeatSent = true; send("repeat_play", { distinct_rounds: 2 }); }
+    if (!replay && distinctRounds === 3 && !milestoneSent) { milestoneSent = true; send("rounds_milestone", { distinct_rounds: 3 }); }
+    return true;
+  }
+
+  // app.js: the host answer is on screen. Only a deliberate reveal in a mode that
+  // supports reveals is "reveal"; otherwise "auto". Once per selection.
+  function answerDisplayed(opts) {
+    if (!selection || selection.answered) return false;
+    selection.answered = true;
+    var reveal = !!(opts && opts.supportsReveal === true && opts.deliberate === true);
+    return send("answer_displayed", { trigger: reveal ? "reveal" : "auto" });
+  }
+
+  // called by app.js on a user-initiated advance, for songs_per_session
+  function songAdvanced() { songsThisSession += 1; }
 
   function finishSession() {
-    if (finished) return; // מונע כפילות (visibilitychange + pagehide עלולים שניהם לירות)
+    if (finished) return; // visibilitychange + pagehide fire for the same hide: once per hidden episode
     finished = true;
+    hiddenAt = now();
     send("session_finished", {
       songs_per_session: songsThisSession,
-      session_duration_ms: Date.now() - sessionStart
+      session_duration_ms: now() - sessionStart,
+      rounds_distinct: distinctRounds,
+      segment: segment
     });
   }
 
+  // Visible again (visibilitychange / pageshow). Within the timeout: same session,
+  // next segment. After it: a new session.
+  function resumeSession() {
+    if (!finished) return;
+    if (hiddenAt !== null && now() - hiddenAt > SESSION_TIMEOUT_MS) { startSession(); return; }
+    finished = false;
+    hiddenAt = null;
+    segment += 1;
+  }
+
+  startSession();
+
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") finishSession();
+    else if (document.visibilityState === "visible") resumeSession();
   });
   window.addEventListener("pagehide", finishSession);
+  window.addEventListener("pageshow", resumeSession);
 
   window.MuzikaAnalytics = {
     track: track,
-    songAdvanced: songAdvanced
+    songAdvanced: songAdvanced,
+    songSelected: songSelected,
+    songFailed: songFailed,
+    providerPlaying: providerPlaying,
+    answerDisplayed: answerDisplayed,
+    taxonomyVersion: TAXONOMY_VERSION,
+    eventNames: function () { return Object.keys(EVENTS); },
+    sanitize: sanitize
   };
 })();
