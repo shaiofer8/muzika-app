@@ -295,7 +295,7 @@ window.SONGS_BY_LANG.fr = [
   { title: "Paroles, Paroles", artist: "Dalida & Alain Delon", year: 1973, youtubeId: "LYAvhujK4nA" },
   { title: "Salma Ya Salama", artist: "Dalida", year: 1977, youtubeId: "D5pxLzlL9Xk" },
   { title: "J'attendrai", artist: "Dalida", year: 1975, youtubeId: "8SeiLHvWRr8" },
-  { title: "Génération", artist: "Étienne Daho", year: 1994 },
+  { title: "Génération", artist: "Étienne Daho", year: 1994, status: "no_match", reason: "no_artist_title_match" },
   { title: "Duel au Soleil", artist: "Étienne Daho", year: 1986, youtubeId: "pVWZaOvA1wo" },
   { title: "Week-end à Rome", artist: "Étienne Daho", year: 1984, youtubeId: "9sUM-Ji5nzs" },
   { title: "Tombé pour la France", artist: "Étienne Daho", year: 1981, youtubeId: "wYUHkJs89CQ" },
@@ -381,10 +381,10 @@ window.SONGS_BY_LANG.fr = [
 
   // --- Enfance / fêtes ---
   { title: "Petit Papa Noël", artist: "Tino Rossi", year: 1946, youtubeId: "WQushjP2Wqk" },
-  { title: "Vive le Vent", artist: "Traditionnel", year: 1956 },
+  { title: "Vive le Vent", artist: "Traditionnel", year: 1956, status: "no_match", reason: "no_artist_title_match" },
   { title: "Au Clair de la Lune", artist: "Traditionnel", year: 1780, youtubeId: "5ubFDia8ElM" },
-  { title: "Sur le Pont d'Avignon", artist: "Traditionnel", year: 1503 },
-  { title: "Frère Jacques", artist: "Traditionnel", year: 1780 },
+  { title: "Sur le Pont d'Avignon", artist: "Traditionnel", year: 1503, status: "no_match", reason: "no_artist_title_match" },
+  { title: "Frère Jacques", artist: "Traditionnel", year: 1780, status: "no_match", reason: "no_artist_title_match" },
   { title: "Il Court, Il Court, le Furet", artist: "Traditionnel", year: 1826 },
 
   // --- Chanteurs et groupes additionnels ---
