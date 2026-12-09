@@ -5,7 +5,7 @@ window.SONGS_BY_LANG = window.SONGS_BY_LANG || {};
 window.SONGS_BY_LANG.en = [
   { title: "Bohemian Rhapsody", artist: "Queen", year: 1975, youtubeId: "fJ9rUzIMcZQ" },
   { title: "We Will Rock You", artist: "Queen", year: 1977, youtubeId: "-tJYN-eG1zk" },
-  { title: "Don't Stop Me Now", artist: "Queen", year: 1978, youtubeId: "HgzGwKwLmgM" },
+  { title: "Don't Stop Me Now", artist: "Queen", year: 1978, youtubeId: "HgzGwKwLmgM", status: "disabled", reason: "blocked_IL" },
   { title: "Billie Jean", artist: "Michael Jackson", year: 1983, youtubeId: "Zi_XLOBDo_Y" },
   { title: "Thriller", artist: "Michael Jackson", year: 1982, youtubeId: "sOnqjkJTMaA" },
   { title: "Beat It", artist: "Michael Jackson", year: 1982, youtubeId: "oRdxUFDoQe0" },
