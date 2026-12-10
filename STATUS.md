@@ -6,7 +6,8 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 2026-12-10 (Claude Code)
 
 ## Active tasks
-- None. MZ-228 (share attribution + `match_started`) merged to `main` on 2026-12-10 at Shai's request.
+- MZ-229 share preview + search visibility (SPEC-seo-share-preview), branch `claude/nifty-gates-1y882g`. Done and tested, waiting for Shai's go to merge to `main`.
+- MZ-228 (share attribution + `match_started`) merged to `main` on 2026-12-10 at Shai's request.
 
 ## Branches
 | Branch | Purpose | State |
@@ -65,3 +66,10 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 - Shared links now carry `utm_source=share&utm_medium=invite|score|challenge` (Play link: `referrer`). New event `match_started` (taxonomy v2). Funnel report accepts v1+v2. SW cache v45. Privacy policy now discloses Google Analytics.
 - Tests: new `tests/mz228-attribution.test.js` (13/13). All other suites pass except two that fail the same way without this change: `mz201-integration` #41 (scope guard pinned to `35e524d`; `songs/` changed since by the song agent) and `mz225-product` #08 (expects no browser; this container has one).
 - Open (Shai): Google Analytics on the web runs with no consent. Needed before EU/UK traffic: Consent Mode + banner (separate spec). Data safety form in Play Console must mention analytics.
+
+## Update 2026-12-10 (MZ-229)
+- Spec: `_bmad-output/specs/spec-seo-share-preview/SPEC.md`.
+- `og-image.png` (1200x630) + `summary_large_image`; searchable Hebrew title/description; `/?lang=<code>` per language (saved menu choice still wins, URL language is never saved) + hreflang; `robots.txt`, `sitemap.xml`, JSON-LD. SW cache v46.
+- Why `?lang=`: search engines render with an English browser, so before this Google only ever saw the English page ("Random Song Guesser").
+- Tests: new `tests/mz229-seo.test.js` (14/14, incl. browser). Same two known failures as before (mz201 #41, mz225 #08).
+- Open (Shai): Google Search Console: verify the site and submit `sitemap.xml`.

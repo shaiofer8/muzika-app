@@ -36,10 +36,23 @@
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Jerusalem"; } catch (e) { return false; }
   }
 
+  // SPEC-seo-share-preview CAP-3: /?lang=<code> opens that language for this view (search engines render with an
+  // English browser, so this is the only way they see the other languages). Never saved as the player's choice.
+  function urlLang() {
+    try {
+      var code = normalize(new URLSearchParams(window.location.search).get("lang"));
+      return supported(code) ? code : null;
+    } catch (e) { return null; }
+  }
+
   function getSavedLang() {
     try {
       var saved = localStorage.getItem(STORAGE_KEY);
       if (supported(saved)) return saved;
+    } catch (e) { /* localStorage חסום */ }
+    var fromUrl = urlLang();
+    if (fromUrl) return fromUrl;
+    try {
       var legacy = localStorage.getItem(LEGACY_KEY);
       // A non-Hebrew legacy value was a real choice. Legacy Hebrew is kept only for players in Israel.
       if (supported(legacy) && (legacy !== "he" || inIsrael())) return legacy;
