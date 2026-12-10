@@ -22,7 +22,7 @@
     document.head.appendChild(gtagScript);
   }
 
-  var TAXONOMY_VERSION = 1;
+  var TAXONOMY_VERSION = 2; // v2 (SPEC-funnel-attribution): + match_started
   var SESSION_TIMEOUT_MS = 30 * 60 * 1000; // hidden longer than this => next visible starts a NEW session
   var DEDUPE_MS = 800;                       // duplicate-click guard per (event, source/method)
   var FUNNEL_KEY = "muzika-funnel-v1";
@@ -71,7 +71,9 @@
     answer_displayed: { trigger: ["auto", "reveal"] },
     repeat_play: { distinct_rounds: "n" },
     rounds_milestone: { distinct_rounds: "n" },
-    match_completed: { teams: "n", trigger: ["target", "timer", "host", "tournament"] }
+    match_completed: { teams: "n", trigger: ["target", "timer", "host", "tournament"] },
+    // SPEC-funnel-attribution CAP-3/4: once per match (start, reset, rematch). No names, songs or seed.
+    match_started: { teams: "n", mode: ["classic", "artist", "year", "decade", "timed", "tournament"] }
   };
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };

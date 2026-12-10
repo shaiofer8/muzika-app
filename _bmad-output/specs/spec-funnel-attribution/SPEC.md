@@ -29,8 +29,8 @@ sources: [analytics.js, share.js, score.js, challenge.js, gameModesAdapter.js, p
   - **success:** כל בדיקות האתגר הקיימות עוברות. קישור הזמנה עם `utm_*` נפתח במשחק רגיל ולא באתגר. יציאה מאתגר (`exit()`) עדיין מנקה את הכתובת.
 
 - **CAP-3: אירוע `match_started`**
-  - **intent:** כשהמארח מתחיל משחק עם ניקוד (בחר קבוצות ומתחיל לשחק), נשלח פעם אחת `match_started` עם `teams` (מספר) ו-`mode` (ערך מתוך רשימה סגורה של המצבים הקיימים). זה קורה גם במשחק רגיל (`score.js`) וגם במצבי משחק (`gameModesAdapter.js`, דרך `host.analytics`).
-  - **success:** בכל משחק שמסתיים ב-`match_completed` יש לפניו בדיוק `match_started` אחד באותו סשן. משחק חוזר (`match_rematch`) שולח `match_started` חדש. רענון דף שממשיך משחק שמור לא שולח `match_started` נוסף.
+  - **intent:** כשהמארח מתחיל משחק עם ניקוד (בחר קבוצות ולחץ התחלה), נשלח פעם אחת `match_started` עם `teams` (מספר) ו-`mode` (ערך מתוך רשימה סגורה של המצבים הקיימים). האירוע נשלח מ-`score.js` לכל המצבים, כי שם כבר נמצאת נקודת ההתחלה של כל משחק, רגיל או מצב משחק. איפוס ומשחק חוזר פותחים משחק חדש ושולחים אירוע חדש.
+  - **success:** לכל משחק נשלח `match_started` אחד בדיוק. כניסה חוזרת להגדרות של אותו משחק לא שולחת שוב. איפוס, משחק חוזר ומשחק חוזר מהמסך הסופי שולחים אחד חדש, וביטול שלהם לא שולח. רענון דף שממשיך משחק שמור לא שולח `match_started` נוסף (ולכן משחק כזה לא נספר במכנה של יחס הסיום).
 
 - **CAP-4: ה-allowlist נשאר סגור**
   - **intent:** `match_started` נכנס ל-`EVENTS` עם טיפוסים מוגדרים. שאר האירועים שהמתאם מייצר (`round_started`, `match_reopened`) לא נשלחים בגרסה הזו.
@@ -42,6 +42,9 @@ sources: [analytics.js, share.js, score.js, challenge.js, gameModesAdapter.js, p
 - הטקסט שהמשתמש רואה בהודעה נשאר קצר. הפרמטרים מתווספים רק לקישור.
 - הקישור ב-Play נבנה לפי הפורמט של Play Install Referrer (`&referrer=utm_source%3Dshare%26utm_medium%3D...`). בגרסה הזו לא קוראים אותו באפליקציה. הוא רק מופיע ב-Play Console.
 - בדיקות: בדיקת יחידה ל-`sanitize("match_started", …)`, ובדיקת דפדפן שפותחת קישור הזמנה ואתגר עם `utm_*` ובודקת עם `MUZIKA_DEBUG_ANALYTICS` שהמשחק תקין ושאירוע `session_start` יוצא.
+
+- **דוח:** `tests/mz106-funnel-report.js` מקבל אירועים בגרסה 1 וגם 2, ומוסיף `matches_started` ו-`match_completion_of_started`.
+- **Service Worker:** הקבצים נשמרים במטמון cache-first, ולכן `CACHE_NAME` עולה (v44 ל-v45). אחרת משתמשים קיימים לא יקבלו את הקוד החדש.
 
 ## Non-goals
 
@@ -57,4 +60,5 @@ sources: [analytics.js, share.js, score.js, challenge.js, gameModesAdapter.js, p
 ## Assumptions
 
 - הנחה: `match_started` נשלח ברגע שהמשחק הראשון עם ניקוד מתחיל, לא בפתיחת האפליקציה. פתיחה בלי ניקוד כבר נמדדת ב-`session_start`.
-- **פער שנמצא בבדיקה ונשאר פתוח (החלטה של שי):** GA4 נטען באתר בלי שום הסכמה. ה-UMP שנוסף ב-`3d1f981` חוסם רק פרסומות באפליקציית האנדרואיד, לא את GA4. מדיניות הפרטיות (`privacy-policy.html`) מזכירה AdMob ו-YouTube, אבל לא את Google Analytics בכלל. ב-`STATUS.md` טופס Data safety עדיין פתוח. הצעה: (א) להוסיף עכשיו פסקה על GA4 למדיניות הפרטיות, זה זול וחובה; (ב) לפני הפצה למשתמשים מהאיחוד האירופי או בריטניה, להפעיל Consent Mode (ברירת מחדל `analytics_storage: denied` באזורים האלה) עם באנר. (ב) הוא ספק נפרד.
+- **מדיניות פרטיות (בוצע עם הספק הזה):** נוספה פסקה על Google Analytics ועל סימון סוג השיתוף בקישור.
+- **פער שנמצא בבדיקה ונשאר פתוח (החלטה של שי):** GA4 נטען באתר בלי שום הסכמה. ה-UMP שנוסף ב-`3d1f981` חוסם רק פרסומות באפליקציית האנדרואיד, לא את GA4. מדיניות הפרטיות (`privacy-policy.html`) מזכירה AdMob ו-YouTube, אבל לא את Google Analytics בכלל. ב-`STATUS.md` טופס Data safety עדיין פתוח. הצעה: (א) פסקה על GA4 במדיניות, בוצע; (ב) לפני הפצה למשתמשים מהאיחוד האירופי או בריטניה, להפעיל Consent Mode (ברירת מחדל `analytics_storage: denied` באזורים האלה) עם באנר. (ב) הוא ספק נפרד.

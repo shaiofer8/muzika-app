@@ -276,7 +276,10 @@ test("score share native: active challenge link has only seed/lang/v (+bounded p
   assert.deepStrictEqual(names(e), ["share_clicked", "share_native_resolved"]);
   assert.strictEqual(e.events[0].params.source, "score");
   var m = p.text.match(/https:\/\/\S+/g); var url = new URL(m[m.length - 1]);
-  assert.deepStrictEqual(Array.from(url.searchParams.keys()).sort(), ["lang", "seed", "v"]);
+  // SPEC-funnel-attribution: the message link also says it came from a score share (source only, no ids)
+  assert.deepStrictEqual(Array.from(url.searchParams.keys()).sort(), ["lang", "seed", "utm_medium", "utm_source", "v"]);
+  assert.strictEqual(url.searchParams.get("utm_source"), "share");
+  assert.strictEqual(url.searchParams.get("utm_medium"), "score");
   assert.ok(p.files && p.files.length === 1);
 });
 test("score share cancelled / copied / fallback / repeated", async function () {

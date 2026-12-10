@@ -455,7 +455,7 @@ test("32 analytics privacy: nothing but allowlisted keys/values leaves — no so
   const wire = e.sentJSON();
   ["SongQ", "ArtistQ", "idQ", "Private", "Crew", "http", "seed", "muzika.sofrimyamim", "youtube"].forEach((s) => assert.ok(wire.indexOf(s) === -1, "leaked " + s));
   const A = e.g.MuzikaAnalytics; const names = A.eventNames();
-  e.events().forEach((ev) => { assert.ok(names.indexOf(ev.name) !== -1, "non-allowlisted event " + ev.name); assert.strictEqual(ev.params.tv, 1); });
+  e.events().forEach((ev) => { assert.ok(names.indexOf(ev.name) !== -1, "non-allowlisted event " + ev.name); assert.strictEqual(ev.params.tv, 2); });
   assert.strictEqual(JSON.stringify(A.sanitize("share_clicked", { source: "https://x.y" })), "{}");
   assert.strictEqual(A.sanitize("evil_event", { a: 1 }), null);
   assert.strictEqual(JSON.stringify(A.sanitize("team_point", { source: "My Team Name", teams: 3 })), JSON.stringify({ teams: 3 }));

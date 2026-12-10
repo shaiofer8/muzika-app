@@ -59,8 +59,8 @@ function test(name, fn) {
 const play = (E, key) => { E.A.songSelected(key); return E.A.providerPlaying(); };
 const lastOf = (E, n) => E.sent.filter((e) => e.name === n).pop();
 
-test("1 analytics loads and exposes contract v1", () => {
-  const E = makeEnv(); assert.strictEqual(E.A.taxonomyVersion, 1); assert(E.A.eventNames().indexOf("round_playable") >= 0);
+test("1 analytics loads and exposes contract v2 (v1 + match_started)", () => {
+  const E = makeEnv(); assert.strictEqual(E.A.taxonomyVersion, 2); assert(E.A.eventNames().indexOf("round_playable") >= 0);
 });
 test("2 existing GA4 config preserved (id, anonymize_ip, one script, no new endpoints)", () => {
   const src = read("analytics.js");
@@ -70,7 +70,7 @@ test("2 existing GA4 config preserved (id, anonymize_ip, one script, no new endp
 });
 test("3 session_start emitted once at load with tv and session_id", () => {
   const E = makeEnv(); assert.strictEqual(E.count("session_start"), 1);
-  const p = E.boot.filter((e) => e.name === "session_start")[0].params; assert.strictEqual(p.tv, 1); assert(p.session_id);
+  const p = E.boot.filter((e) => e.name === "session_start")[0].params; assert.strictEqual(p.tv, 2); assert(p.session_id);
 });
 test("4 first playing signal counts one round_playable, song_started, first_round_playable", () => {
   const E = makeEnv(); assert.strictEqual(play(E, "a|b"), true);
@@ -179,7 +179,7 @@ test("28 no raw titles/team names/ids/URLs in any emitted payload", () => {
   const blob = JSON.stringify(E.all()); ["Secret", "dQw4w9", "Team Red", "https", "example.invalid", "youtubeId"].forEach((s) => assert(blob.indexOf(s) < 0, s));
 });
 test("29 every emitted event carries tv and session_id", () => {
-  const E = makeEnv(); play(E, "a"); E.hide(); assert(E.all().every((e) => e.params.tv === 1 && e.params.session_id));
+  const E = makeEnv(); play(E, "a"); E.hide(); assert(E.all().every((e) => e.params.tv === 2 && e.params.session_id));
 });
 test("30 duplicate share clicks within window counted once; later click counts", () => {
   const E = makeEnv(); for (let i = 0; i < 4; i++) E.A.track("share_clicked", { source: "invite" });

@@ -16,6 +16,8 @@
 //  share_outcomes      counts of browser-reported outcomes (native_resolved, copied, cancelled, fallback_*); delivery is unknowable.
 //  repeat_session      num = sessions with return_session=yes; den = sessions with return_session in {yes,no}.
 //                      return_session=unknown (storage blocked) is excluded from the denominator and counted as unknown.
+//  match_completion_of_started  num = sessions with match_started AND match_completed; den = sessions with
+//                      match_started (taxonomy v2+). A match resumed after reload has no start in its session: not counted.
 //  A rate is null (UNKNOWN) when its denominator is 0 -- never reported as 0.
 function rate(num, den) { return den > 0 ? { num: num, den: den, pct: Math.round(1000 * num / den) / 10 } : { num: num, den: den, pct: null }; }
 
@@ -24,12 +26,12 @@ function build(events) {
   var invalid = 0;
   (Array.isArray(events) ? events : []).forEach(function (e) {
     if (!e || typeof e.name !== "string" || !e.params || typeof e.params.session_id !== "string") { invalid++; return; }
-    if (e.params.tv !== 1) { invalid++; return; }
+    if (e.params.tv !== 1 && e.params.tv !== 2) { invalid++; return; } // v2 = v1 + match_started
     (by[e.params.session_id] = by[e.params.session_id] || []).push(e);
   });
   var ids = Object.keys(by);
   var c = { sessions: 0, played: 0, three: 0, share: 0, shareDen: 0, retYes: 0, retNo: 0, retUnknown: 0,
-            reveal: 0, auto: 0, shareOutcomes: {}, matches: 0, firstRound: 0, noSessionStart: 0 };
+            reveal: 0, auto: 0, shareOutcomes: {}, matches: 0, started: 0, startedDone: 0, firstRound: 0, noSessionStart: 0 };
   ids.forEach(function (id) {
     var evs = by[id];
     function has(n) { return evs.some(function (e) { return e.name === n; }); }
@@ -43,6 +45,7 @@ function build(events) {
     if (played) c.shareDen++;
     if (has("share_clicked")) c.share++;
     if (has("match_completed")) c.matches++;
+    if (has("match_started")) { c.started++; if (has("match_completed")) c.startedDone++; }
     evs.forEach(function (e) {
       if (e.name === "answer_displayed") { if (e.params.trigger === "reveal") c.reveal++; else c.auto++; }
       if (/^share_(native_resolved|cancelled|native_failed|copied|copy_failed|fallback_shown|fallback_opened)$/.test(e.name)) c.shareOutcomes[e.name] = (c.shareOutcomes[e.name] || 0) + 1;
@@ -63,6 +66,9 @@ function build(events) {
     share_outcomes: c.shareOutcomes, // what the browser reported; never "delivered"
     answer_displayed: { auto: c.auto, reveal: c.reveal },
     matches_completed: c.matches,
+    // SPEC-funnel-attribution: sessions that started a match (v2+) and how many of those also finished one
+    matches_started: c.started,
+    match_completion_of_started: rate(c.startedDone, c.started),
     repeat_session: rate(c.retYes, c.retYes + c.retNo),
     repeat_session_unknown: c.retUnknown
   };

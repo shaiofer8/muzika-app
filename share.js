@@ -76,12 +76,31 @@
     return copy("no_native");
   }
 
+  // SPEC-funnel-attribution CAP-1: every link we put in a message says where it came from
+  // (utm_source=share, utm_medium=invite|score|challenge). Only the source is marked: no ids, names or scores.
+  var MEDIUMS = { invite: 1, score: 1, challenge: 1 };
+  function tagLink(link, medium) {
+    if (!has(MEDIUMS, medium)) return link;
+    try {
+      var url = new URL(link);
+      url.searchParams.set("utm_source", "share");
+      url.searchParams.set("utm_medium", medium);
+      return url.toString();
+    } catch (e) { return link; }
+  }
+  // Play Store reads campaign data from its own "referrer" parameter (Install Referrer format).
+  function playLink(medium) {
+    if (!has(MEDIUMS, medium)) return PLAY_URL;
+    return PLAY_URL + "&referrer=" + encodeURIComponent("utm_source=share&utm_medium=" + medium);
+  }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
   // תוכן ההודעה: קישור אינטרנט קנוני (עובד גם ב-iOS/דסקטופ) + אפשרות חנות לאנדרואיד.
   function inviteText() {
-    return t("shareInviteText") + "\n" + WEB_URL + "\nAndroid: " + PLAY_URL;
+    return t("shareInviteText") + "\n" + tagLink(WEB_URL, "invite") + "\nAndroid: " + playLink("invite");
   }
   function challengeText(link) {
-    return t("shareChallengeText") + "\n" + link;
+    return t("shareChallengeText") + "\n" + tagLink(link, "challenge");
   }
 
   window.MuzikaShareCore = {
@@ -89,6 +108,8 @@
     whatsappUrl: whatsappUrl,
     inviteText: inviteText,
     challengeText: challengeText,
+    tagLink: tagLink,
+    playLink: playLink,
     PLAY_URL: PLAY_URL,
     WEB_URL: WEB_URL
   };

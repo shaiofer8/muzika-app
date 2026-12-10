@@ -3,10 +3,10 @@
 Single coordination file. Update before starting, on handoff, on stop, and at completion.
 
 ## Last updated
-2026-10-20 (Claude Code, team lead)
+2026-12-10 (Claude Code)
 
 ## Active tasks
-- None.
+- MZ-228 share attribution + `match_started` (SPEC-funnel-attribution), branch `claude/nifty-gates-1y882g`. Code and tests done, waiting for Shai's review before merge to `main`.
 
 ## Branches
 | Branch | Purpose | State |
@@ -59,3 +59,9 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 - Sofrim Yamim: UX fixes merged (labeled header buttons, hidden empty ad banner). AdSense: account still in review, sites option not available. Business domain sofrimyamim.com was added and verified in account settings.
 - Open, needs owner: GA4 measurement ID; AdSense review reason; Play review result; keystore and YouTube key rotation (declined for now); routine repo connection; trademark check by a lawyer.
 - Open, needs decisions: game modes (rounds, timer, guess year), genre tags, multiplayer, purchases.
+
+## Update 2026-12-10 (MZ-228)
+- Spec: `_bmad-output/specs/spec-funnel-attribution/SPEC.md`.
+- Shared links now carry `utm_source=share&utm_medium=invite|score|challenge` (Play link: `referrer`). New event `match_started` (taxonomy v2). Funnel report accepts v1+v2. SW cache v45. Privacy policy now discloses Google Analytics.
+- Tests: new `tests/mz228-attribution.test.js` (13/13). All other suites pass except two that fail the same way without this change: `mz201-integration` #41 (scope guard pinned to `35e524d`; `songs/` changed since by the song agent) and `mz225-product` #08 (expects no browser; this container has one).
+- Open (Shai): Google Analytics on the web runs with no consent. Needed before EU/UK traffic: Consent Mode + banner (separate spec). Data safety form in Play Console must mention analytics.

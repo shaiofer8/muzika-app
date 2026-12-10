@@ -167,7 +167,18 @@
     return true;
   }
 
+  // SPEC-funnel-attribution CAP-3: one match_started per match on this page. In memory only, so a reload
+  // that continues a saved match sends nothing new. A fresh 0-0 (reset/rematch/new mode match) re-arms it.
+  var startedSent = false;
+  function matchStarted() {
+    if (startedSent) return;
+    startedSent = true;
+    var mode = (typeof modeCfg !== "undefined" && modeCfg && modeCfg.mode) || "classic";
+    track("match_started", { teams: state.teamCount, mode: mode });
+  }
+
   function zeroScores() {
+    startedSent = false;
     for (var i = 0; i < state.teamCount; i++) state.scores[i] = 0;
     state.undo = null;
     state.matchDone = false;
@@ -184,6 +195,7 @@
     zeroScores();
     saveState();
     hooks.change();
+    matchStarted();
     return true;
   }
 
@@ -195,6 +207,7 @@
     saveState();
     hooks.change();
     track("match_rematch", { teams: state.teamCount, target: state.target });
+    matchStarted();
     return true;
   }
 
@@ -529,7 +542,9 @@
     var activeLink = window.MuzikaChallenge && window.MuzikaChallenge.activeLink ? window.MuzikaChallenge.activeLink() : null;
     var link = activeLink || core.WEB_URL;
     // Names and scores travel only in the message body the user sends, never in the URL.
-    var message = t(activeLink ? "shareChallengeText" : "shareText") +"\n" + lines.join("\n") + "\n" + link;
+    // The message link is tagged as a score share (SPEC-funnel-attribution); the card image shows the clean link.
+    var sentLink = core.tagLink ? core.tagLink(link, "score") : link;
+    var message = t(activeLink ? "shareChallengeText" : "shareText") +"\n" + lines.join("\n") + "\n" + sentLink;
     var sharePromise;
     var canNative = typeof navigator.share === "function";
     var cardPromise = canNative ? buildScoreCard(link).catch(function () { return null; }) : Promise.resolve(null);
@@ -730,6 +745,8 @@
       installFilter();
     }
     saveState();
+    // A classic re-setup keeps the running score: only a match still at 0-0 counts as started here.
+    if (!state.matchDone && state.scores.every(function (v) { return v === 0; })) matchStarted();
     showScoreboardStep();
     renderMatch();
     focusDialog(); // the start button just disappeared: keep focus inside the dialog
@@ -1209,6 +1226,7 @@
     }
     state.rounds = Math.min(MAX_SCORE, (state.rounds || 0) + 1);
     track("match_rematch", { teams: state.teamCount, target: state.target });
+    matchStarted();
     hideFinale();
     saveState();
     hooks.change();
