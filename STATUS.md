@@ -6,7 +6,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 2026-12-10 (Claude Code)
 
 ## Active tasks
-- MZ-228 share attribution + `match_started` (SPEC-funnel-attribution), branch `claude/nifty-gates-1y882g`. Code and tests done, waiting for Shai's review before merge to `main`.
+- None. MZ-228 (share attribution + `match_started`) merged to `main` on 2026-12-10 at Shai's request.
 
 ## Branches
 | Branch | Purpose | State |
