@@ -6,8 +6,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 2026-12-10 (Claude Code)
 
 ## Active tasks
-- MZ-229 share preview + search visibility (SPEC-seo-share-preview), branch `claude/nifty-gates-1y882g`. Done and tested, waiting for Shai's go to merge to `main`.
-- MZ-228 (share attribution + `match_started`) merged to `main` on 2026-12-10 at Shai's request.
+- None. MZ-228 and MZ-229 merged to `main` on 2026-12-10 at Shai's request.
 
 ## Branches
 | Branch | Purpose | State |
