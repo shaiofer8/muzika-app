@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v46"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v48"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -45,7 +45,7 @@ const APP_NAVIGATION = new Set(["/", "/index.html"]);
 //  - any other query on a SHELL file: rejected (400) - never fetched from the network, so an
 //    older controlled client can never pull a shell from a newer/mismatched deploy.
 //  - any other query on a language pack: passed straight to the network, never cached.
-//  - any controlled shell cache miss fails closed (503); never mix a new network shell with an old cache.
+//  - a damaged shell is repaired on navigation only, before serving HTML; assets never fall back to unverified network bytes.
 //  - only app entry navigations are intercepted; preserve their original query URL.
 //  - paths outside the shell/supported packs, non-GET, Range and cross-origin are not intercepted.
 const HARMLESS_QUERY_KEYS = ["v", "ver", "version", "cb", "t", "ts", "_"];
@@ -100,12 +100,51 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function handleNavigation(request) {
-  return caches.open(CACHE_NAME).then((cache) =>
-    cache.match(request, { ignoreSearch: true })
-      .then((hit) => hit || cache.match("/index.html"))
-      .then((hit) => hit || offlineResponse())
-  ).catch(() => offlineResponse());
+// One repair at a time. No page receives cached HTML until the shell is complete.
+// A deployed shell change must bump CACHE_NAME (the existing release invariant).
+let repairInFlight = null;
+async function missingShell(cache) {
+  const hits = await Promise.all(APP_SHELL.map((url) => cache.match(url)));
+  return APP_SHELL.filter((_, i) => !hits[i]);
+}
+async function networkWorkerSource() {
+  const res = await fetch(new Request("/service-worker.js", { cache: "no-store", redirect: "error" }));
+  if (!res || !res.ok || res.type === "opaque") throw new Error("worker version unavailable");
+  const source = await res.text();
+  const match = /^const CACHE_NAME = "([^"]+)";/m.exec(source);
+  if (!match || match[1] !== CACHE_NAME) throw new Error("different shell generation");
+  return source;
+}
+function repairShell(cache) {
+  if (repairInFlight) return repairInFlight;
+  repairInFlight = (async () => {
+    const missing = await missingShell(cache);
+    if (!missing.length) return;
+    const versionBefore = await networkWorkerSource();
+    // Stage every missing response before writing any cache entries.
+    const responses = await Promise.all(missing.map(async (url) => {
+      const res = await fetch(new Request(url, { cache: "reload", redirect: "error" }));
+      if (!res || !res.ok || res.type === "opaque") throw new Error("repair fetch failed: " + url);
+      return res;
+    }));
+    // Reject a deployment that changes the worker during this recovery.
+    if (await networkWorkerSource() !== versionBefore) throw new Error("deployment changed during repair");
+    const writes = await Promise.allSettled(missing.map((url, i) => Promise.resolve().then(() => cache.put(url, responses[i]))));
+    if (writes.some((r) => r.status === "rejected") || (await missingShell(cache)).length) {
+      throw new Error("shell repair incomplete");
+    }
+  })().finally(() => { repairInFlight = null; });
+  return repairInFlight;
+}
+async function handleNavigation(request) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    if (repairInFlight) await repairInFlight;
+    if ((await missingShell(cache)).length) await repairShell(cache);
+    if ((await missingShell(cache)).length) return offlineResponse();
+    const hit = await cache.match(request, { ignoreSearch: true }) || await cache.match("/index.html");
+    return hit || offlineResponse();
+  } catch (_) { return offlineResponse(); }
 }
 
 function handleAsset(request, url) {
@@ -121,7 +160,10 @@ function handleAsset(request, url) {
     cache.match(key).then((hit) => {
       if (hit) return hit;
       // Controlled shell misses cannot be repaired with unversioned network bytes safely.
-      if (!isPack || isShell) return offlineResponse();
+      if (!isPack || isShell) {
+        if (repairInFlight) return repairInFlight.then(() => cache.match(key)).then((repaired) => repaired || offlineResponse());
+        return offlineResponse();
+      }
       return fetch(new Request(key)).then(async (res) => {
         if (res && res.ok && res.type !== "opaque") {
           // Keep the fetch event alive until the cache write settles. Online playback
