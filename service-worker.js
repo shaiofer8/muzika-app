@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v46"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v47"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -45,7 +45,8 @@ const APP_NAVIGATION = new Set(["/", "/index.html"]);
 //  - any other query on a SHELL file: rejected (400) - never fetched from the network, so an
 //    older controlled client can never pull a shell from a newer/mismatched deploy.
 //  - any other query on a language pack: passed straight to the network, never cached.
-//  - any controlled shell cache miss fails closed (503); never mix a new network shell with an old cache.
+//  - a shell miss means the cache is damaged: it is discarded and rebuilt, and until then the shell
+//    comes from the network (never a mix of old cache and new network). Offline it fails closed (503).
 //  - only app entry navigations are intercepted; preserve their original query URL.
 //  - paths outside the shell/supported packs, non-GET, Range and cross-origin are not intercepted.
 const HARMLESS_QUERY_KEYS = ["v", "ver", "version", "cb", "t", "ts", "_"];
@@ -100,12 +101,37 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function handleNavigation(request) {
-  return caches.open(CACHE_NAME).then((cache) =>
-    cache.match(request, { ignoreSearch: true })
-      .then((hit) => hit || cache.match("/index.html"))
-      .then((hit) => hit || offlineResponse())
-  ).catch(() => offlineResponse());
+// SPEC-offline-shell-recovery: a damaged shell cache (some files evicted, worker still
+// registered) used to fail closed forever and show a blank screen. Now the whole damaged
+// cache is discarded and rebuilt; until then the shell comes from the network, so a page
+// never mixes cached files with network files.
+function shellComplete(cache) {
+  return Promise.all(APP_SHELL.map((url) => cache.match(url))).then((hits) => hits.every(Boolean));
+}
+
+function currentShellState() {
+  return caches.keys().then((keys) => {
+    if (keys.indexOf(CACHE_NAME) === -1) return "none";
+    return caches.open(CACHE_NAME).then((cache) => shellComplete(cache)).then((ok) => (ok ? "complete" : "damaged"));
+  });
+}
+
+function rebuildShell() {
+  return caches.delete(CACHE_NAME).then(() => installShell()).catch(() => { /* next launch retries */ });
+}
+
+function handleNavigation(request, event) {
+  return currentShellState().then((state) => {
+    if (state !== "complete") {
+      if (event) event.waitUntil(rebuildShell());
+      return fetch(request).catch(() => offlineResponse());
+    }
+    return caches.open(CACHE_NAME).then((cache) =>
+      cache.match(request, { ignoreSearch: true })
+        .then((hit) => hit || cache.match("/index.html"))
+        .then((hit) => hit || offlineResponse())
+    );
+  }).catch(() => offlineResponse());
 }
 
 function handleAsset(request, url) {
@@ -120,8 +146,13 @@ function handleAsset(request, url) {
   return caches.open(CACHE_NAME).then((cache) =>
     cache.match(key).then((hit) => {
       if (hit) return hit;
-      // Controlled shell misses cannot be repaired with unversioned network bytes safely.
-      if (!isPack || isShell) return offlineResponse();
+      // A shell miss in a complete cache cannot happen; in a missing/damaged cache the page
+      // itself came from the network (see handleNavigation), so its shell files do too.
+      if (!isPack || isShell) {
+        return currentShellState().then((state) =>
+          state === "complete" ? offlineResponse() : fetch(new Request(key)).catch(() => offlineResponse())
+        );
+      }
       return fetch(new Request(key)).then(async (res) => {
         if (res && res.ok && res.type !== "opaque") {
           // Keep the fetch event alive until the cache write settles. Online playback
@@ -142,7 +173,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return; // YouTube, analytics, fonts, ...
   if (request.mode === "navigate") {
     if (!APP_NAVIGATION.has(url.pathname)) return;
-    event.respondWith(handleNavigation(request));
+    event.respondWith(handleNavigation(request, event));
     return;
   }
   if (APP_SHELL.indexOf(url.pathname) === -1 && !SONG_PACKS.has(url.pathname)) return;

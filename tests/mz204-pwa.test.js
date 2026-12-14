@@ -74,9 +74,11 @@ function makeWorld(opts) {
     const headers = new Headers(o.headers || {});
     const request = new Request(absolute(url), { method: o.method || "GET", headers });
     Object.defineProperty(request, "mode", { value: o.mode || "no-cors" });
-    let p = null;
-    world.listeners.fetch({ request, respondWith: (x) => { p = x; } });
-    return { handled: !!p, response: p ? await p : undefined };
+    let p = null; const bg = [];
+    world.listeners.fetch({ request, respondWith: (x) => { p = x; }, waitUntil: (x) => { bg.push(x); } });
+    const response = p ? await p : undefined;
+    await Promise.all(bg); // background repair (SPEC-offline-shell-recovery) settles before the test looks
+    return { handled: !!p, response };
   };
   world.populate = async (name, withSuffix) => {
     const c = await cachesApi.open(name);
@@ -138,9 +140,9 @@ test("12 cache hit: served from cache, zero network", async () => {
   const w = makeWorld(); await w.install(); w.netLog.length = 0;
   const r = await w.fetch("/style.css"); assert.strictEqual(await r.response.text(), "body:/style.css"); assert.strictEqual(w.netLog.length, 0);
 });
-test("13 controlled shell miss fails closed, not mixed with newer network bytes", async () => {
+test("13 shell miss in an empty (damaged) cache comes from the network, never from another cache", async () => {
   const w = makeWorld(); w.stores.set(CUR, new Map()); const r = await w.fetch("/app.js");
-  assert.strictEqual(r.response.status, 503); assert.strictEqual(w.netLog.length, 0);
+  assert.strictEqual(r.response.status, 200); assert.deepStrictEqual(w.netLog, [ORIGIN + "/app.js"]);
 });
 test("14 offline + no cache + handled asset: explicit 503 response, never undefined", async () => {
   const w = makeWorld(); w.stores.set(CUR, new Map()); w.online = false;
@@ -323,9 +325,10 @@ test("44 old controlled client (v37 cache present) with a versioned shell URL ne
   const w = makeWorld(); await w.populate("muzika-app-v37", "-OLD"); await w.install(); w.netLog.length = 0;
   const r = await w.fetch("/app.js?v=99"); assert.ok(!/OLD/.test(await r.response.text())); assert.strictEqual(w.netLog.length, 0);
 });
-test("45 evicted shell file + versioned query: honest 503, no network fetch of a possibly mismatched shell", async () => {
+test("45 evicted shell file + versioned query: canonical file from the network; offline stays an honest 503", async () => {
   const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/app.js"); w.netLog.length = 0;
-  const r = await w.fetch("/app.js?v=40"); assert.strictEqual(r.response.status, 503); assert.strictEqual(w.netLog.length, 0);
+  const r = await w.fetch("/app.js?v=40"); assert.strictEqual(r.response.status, 200); assert.deepStrictEqual(w.netLog, [ORIGIN + "/app.js"]);
+  w.online = false; assert.strictEqual((await w.fetch("/app.js?v=40")).response.status, 503);
 });
 test("46 repeated query variants of one language pack create exactly one cache entry", async () => {
   const w = makeWorld(); await w.install(); const n = w.stores.get(CUR).size;
@@ -363,9 +366,11 @@ test("52 navigation with a query is served from the cached index and the request
   const r = await w.fetch("/?utm_source=x&lang=ja", { mode: "navigate" }); assert.ok(r.handled); assert.strictEqual(r.response.status, 200); assert.strictEqual(w.netLog.length, 0);
   assert.ok(/ignoreSearch: true/.test(SW_SRC) && !/handleNavigation[\s\S]{0,200}canonicalKey/.test(SW_SRC));
 });
-test("53 navigation with the shell evicted fails closed rather than loading mixed versions", async () => {
+test("53 navigation with the shell evicted loads from the network (query kept) and rebuilds the whole cache", async () => {
   const w = makeWorld(); await w.install(); w.stores.get(CUR).clear(); w.netLog.length = 0;
-  const r = await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.strictEqual(r.response.status, 503); assert.deepStrictEqual(w.netLog, []);
+  const r = await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.strictEqual(r.response.status, 200);
+  assert.strictEqual(w.netLog[0], ORIGIN + "/?a=1&b=2");
+  assert.strictEqual(w.stores.get(CUR).size, SHELL.length);
 });
 test("54 unrelated caches are untouched by shell and language-pack requests", async () => {
   const w = makeWorld({ caches: ["sofrim-yamim-v3", "other"] }); await w.install(); await w.activate();
@@ -431,11 +436,46 @@ test("63 pack response waits for cache write; rejected write still returns onlin
   assert.strictEqual((await w.fetch("/songs/ko.js")).response.status,200);
   w.online=false; assert.strictEqual((await w.fetch("/songs/ko.js")).response.status,503);
 });
-test("64 precached default-language pack miss also fails closed", async () => {
+test("64 precached default-language pack miss: network when online, 503 offline, untrusted query still 400", async () => {
   const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN+"/songs/he.js"); w.netLog.length=0;
-  assert.strictEqual((await w.fetch("/songs/he.js")).response.status,503);
+  assert.strictEqual((await w.fetch("/songs/he.js")).response.status,200); w.netLog.length=0; w.online=false;
+  assert.strictEqual((await w.fetch("/songs/he.js")).response.status,503); w.netLog.length=0; w.online=true;
   assert.strictEqual((await w.fetch("/songs/he.js?untrusted=1")).response.status,400);
   assert.strictEqual(w.netLog.length,0);
+});
+
+
+// ---- SPEC-offline-shell-recovery (owner's blank-screen report, 2026-12-14)
+test("R1 one evicted shell file: next launch loads from the network and the cache is rebuilt complete", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/share.js"); w.netLog.length = 0;
+  const r = await w.fetch("/", { mode: "navigate" }); assert.strictEqual(r.response.status, 200);
+  assert.strictEqual(w.netLog[0], ORIGIN + "/");
+  for (const f of SHELL) assert.ok(w.stores.get(CUR).has(ORIGIN + f), "rebuilt: " + f);
+});
+test("R2 after repair the following launch is served from the rebuilt cache with no network", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/app.js");
+  await w.fetch("/", { mode: "navigate" }); w.netLog.length = 0; w.online = false;
+  const r = await w.fetch("/", { mode: "navigate" }); assert.strictEqual(r.response.status, 200); assert.strictEqual(w.netLog.length, 0);
+  assert.strictEqual((await w.fetch("/app.js")).response.status, 200);
+});
+test("R3 damaged cache + offline: explicit offline 503 page, never a half shell", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/style.css"); w.online = false;
+  const r = await w.fetch("/", { mode: "navigate" }); assert.strictEqual(r.response.status, 503); assert.ok(/Offline/.test(await r.response.text()));
+});
+test("R4 repair never touches unrelated caches", async () => {
+  const w = makeWorld({ caches: ["sofrim-yamim-v3", "other"] }); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/app.js");
+  await w.fetch("/", { mode: "navigate" });
+  assert.ok(w.stores.has("sofrim-yamim-v3") && w.stores.has("other"));
+});
+test("R5 complete cache: launch makes zero network requests (old guarantee kept)", async () => {
+  const w = makeWorld(); await w.install(); w.netLog.length = 0;
+  await w.fetch("/", { mode: "navigate" }); for (const f of SHELL) await w.fetch(f);
+  assert.strictEqual(w.netLog.length, 0);
+});
+test("R6 failed rebuild (server 500 on one file) leaves no half cache; page still served from the network", async () => {
+  const w = makeWorld(); await w.install(); w.stores.get(CUR).delete(ORIGIN + "/app.js"); w.routes["/score.js"] = 500;
+  const r = await w.fetch("/", { mode: "navigate" }); assert.strictEqual(r.response.status, 200);
+  assert.ok(!w.stores.has(CUR));
 });
 
 async function runMocked() {

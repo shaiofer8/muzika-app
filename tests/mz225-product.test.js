@@ -582,14 +582,14 @@ async function browser() {
       await evalIn("__set('#gameModeSelect','artist');__click('#startScoringBtn')");
       expect(await waitFor("MuzikaScore.getSessionInfo().live===true", 2000), "H/" + l + ": a rules-engine match starts offline");
       await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-      // degraded cache: one new asset missing -> the app still boots and classic play works (the worker never mixes unversioned bytes in);
-      // recovery is a fresh install of the current generation.
+      // degraded cache: one new asset missing while online -> SPEC-offline-shell-recovery: the damaged cache is discarded,
+      // the page and all its modules come from the network (never mixed with the old cache), and the cache is rebuilt.
       await evalIn("caches.open(" + JSON.stringify(cur) + ").then(function(c){return c.delete('/gameFinale.js')}).then(function(x){return x})");
       consoleErrors.length = 0;
       await send("Page.navigate", { url: "http://127.0.0.1:" + port + "/index.html" });
       expect(await waitFor("document.readyState==='complete'&&!!document.getElementById('scoreOpenBtn')", 6000), "H/" + l + ": app boots with one cache entry lost");
       await evalIn(HELPERS);
-      expect(await evalIn("typeof window.MuzikaGameFinale==='undefined'&&typeof MuzikaScore==='object'"), "H/" + l + ": the missing module is absent, score UI intact");
+      expect(await evalIn("typeof window.MuzikaGameFinale==='object'&&typeof MuzikaScore==='object'"), "H/" + l + ": the lost module is recovered from the network, score UI intact");
       await waitFor("!!document.querySelector('#videoFrame iframe')", 4000);
       await evalIn("__click('.team-chip-plus',0)");
       expect(await evalIn("document.querySelector('.team-chip-score').textContent==='1'"), "H/" + l + ": classic scoring keeps working without the lost module");
