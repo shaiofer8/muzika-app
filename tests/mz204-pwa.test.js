@@ -363,9 +363,9 @@ test("52 navigation with a query is served from the cached index and the request
   const r = await w.fetch("/?utm_source=x&lang=ja", { mode: "navigate" }); assert.ok(r.handled); assert.strictEqual(r.response.status, 200); assert.strictEqual(w.netLog.length, 0);
   assert.ok(/ignoreSearch: true/.test(SW_SRC) && !/handleNavigation[\s\S]{0,200}canonicalKey/.test(SW_SRC));
 });
-test("53 navigation with the shell evicted fails closed rather than loading mixed versions", async () => {
+test("53 navigation with the shell evicted fails closed when the network version is unknown", async () => {
   const w = makeWorld(); await w.install(); w.stores.get(CUR).clear(); w.netLog.length = 0;
-  const r = await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.strictEqual(r.response.status, 503); assert.deepStrictEqual(w.netLog, []);
+  const r = await w.fetch("/?a=1&b=2", { mode: "navigate" }); assert.strictEqual(r.response.status, 503); assert.deepStrictEqual(w.netLog, [ORIGIN + "/service-worker.js"]);
 });
 test("54 unrelated caches are untouched by shell and language-pack requests", async () => {
   const w = makeWorld({ caches: ["sofrim-yamim-v3", "other"] }); await w.install(); await w.activate();
@@ -436,6 +436,62 @@ test("64 precached default-language pack miss also fails closed", async () => {
   assert.strictEqual((await w.fetch("/songs/he.js")).response.status,503);
   assert.strictEqual((await w.fetch("/songs/he.js?untrusted=1")).response.status,400);
   assert.strictEqual(w.netLog.length,0);
+});
+
+test("R1 missing shell repairs before returning HTML, preserves language packs", async () => {
+  const w = makeWorld(); await w.install(); await w.fetch("/songs/ja.js");
+  w.routes["/service-worker.js"] = SW_SRC;
+  w.stores.get(CUR).delete(ORIGIN + "/app.js");
+  w.stores.get(CUR).delete(ORIGIN + "/gameFinale.js");
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 200);
+  assert.ok(w.stores.get(CUR).has(ORIGIN + "/app.js"));
+  assert.ok(w.stores.get(CUR).has(ORIGIN + "/gameFinale.js"));
+  assert.ok(w.stores.get(CUR).has(ORIGIN + "/songs/ja.js"));
+  w.online = false;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 200);
+});
+test("R2 entire missing cache repairs only for the same generation", async () => {
+  const w = makeWorld(); w.routes["/service-worker.js"] = SW_SRC;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 200);
+  assert.strictEqual(w.stores.get(CUR).size, SHELL.length);
+});
+test("R3 concurrent navigations share a single repair", async () => {
+  const w = makeWorld(); await w.install(); w.routes["/service-worker.js"] = SW_SRC;
+  w.stores.get(CUR).delete(ORIGIN + "/app.js"); w.netLog.length = 0;
+  const r = await Promise.all([w.fetch("/", { mode: "navigate" }), w.fetch("/index.html", { mode: "navigate" })]);
+  assert.deepStrictEqual(r.map(x => x.response.status), [200, 200]);
+  assert.strictEqual(w.netLog.filter(x => x === ORIGIN + "/app.js").length, 1);
+});
+test("R4 different deployment rejects repair without fetching shell bytes", async () => {
+  const w = makeWorld(); await w.install(); w.routes["/service-worker.js"] = SW_SRC.replace(CUR, "muzika-app-v999");
+  w.stores.get(CUR).delete(ORIGIN + "/app.js"); w.netLog.length = 0;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 503);
+  assert.deepStrictEqual(w.netLog, [ORIGIN + "/service-worker.js"]);
+  assert.ok(!w.stores.get(CUR).has(ORIGIN + "/app.js"));
+});
+test("R5 failed fetch writes none of the missing entries and later retries", async () => {
+  const w = makeWorld(); await w.install(); w.routes["/service-worker.js"] = SW_SRC;
+  for (const p of ["/app.js", "/gameFinale.js"]) w.stores.get(CUR).delete(ORIGIN + p);
+  w.routes["/gameFinale.js"] = 503;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 503);
+  for (const p of ["/app.js", "/gameFinale.js"]) assert.ok(!w.stores.get(CUR).has(ORIGIN + p));
+  delete w.routes["/gameFinale.js"];
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 200);
+});
+test("R6 damaged cache offline fails explicitly, reconnect repairs", async () => {
+  const w = makeWorld(); await w.install(); w.routes["/service-worker.js"] = SW_SRC;
+  w.stores.get(CUR).delete(ORIGIN + "/app.js"); w.online = false;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 503);
+  w.online = true;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 200);
+});
+test("R7 cache write failure fails closed and releases the repair for retry", async () => {
+  const w = makeWorld(); await w.install(); w.routes["/service-worker.js"] = SW_SRC;
+  w.stores.get(CUR).delete(ORIGIN + "/app.js");
+  w.beforePut = async (url) => { if (url === ORIGIN + "/app.js") throw new Error("quota"); };
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 503);
+  delete w.beforePut;
+  assert.strictEqual((await w.fetch("/", { mode: "navigate" })).response.status, 200);
 });
 
 async function runMocked() {
