@@ -5,7 +5,7 @@ fs.mkdirSync(require("path").join(__dirname, "work"), { recursive: true });
 const { norm, classify } = require("../song-agent/match");
 const lang = process.argv[2] || "he";
 const ROOT = "C:/Users/shaio/muzika-app";
-const KEY = fs.readFileSync("C:/Users/shaio/.muzika-youtube-key.txt", "utf8").trim();
+const KEY = fs.readFileSync("C:/Users/shaio/secrets/muzika/.muzika-youtube-key.txt", "utf8").trim();
 const ENTRY = /\{ title: "((?:[^"\\]|\\.)*)", artist: "((?:[^"\\]|\\.)*)", year: (\d+)(?:, youtubeId: "([A-Za-z0-9_-]*)")?(?:, status: "([a-z_]+)", reason: "([^"]*)")? \}/g;
 const get = (u) => new Promise((res, rej) => https.get(u, (r) => { let d = ""; r.on("data", (c) => (d += c)); r.on("end", () => res({ status: r.statusCode, body: d })); }).on("error", rej));
 

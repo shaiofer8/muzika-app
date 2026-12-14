@@ -5,7 +5,7 @@ const { execSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, "config.json"), "utf8"));
-const KEY_FILE = process.env.MUZIKA_YT_KEY_FILE || "C:/Users/shaio/.muzika-youtube-key.txt";
+const KEY_FILE = process.env.MUZIKA_YT_KEY_FILE || "C:/Users/shaio/secrets/muzika/.muzika-youtube-key.txt";
 const KEY = fs.readFileSync(KEY_FILE, "utf8").trim();
 const LOG_DIR = path.join(__dirname, "logs");
 const PUSH = process.env.MUZIKA_NO_PUSH !== "1";

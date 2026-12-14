@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path"), cp = require("child_process"), https = require("https");
 const { classify } = require("../song-agent/match");
 const lang = process.argv[2] || "he";
-const KEY = fs.readFileSync("C:/Users/shaio/.muzika-youtube-key.txt", "utf8").trim();
+const KEY = fs.readFileSync("C:/Users/shaio/secrets/muzika/.muzika-youtube-key.txt", "utf8").trim();
 const get = (u) => new Promise((res, rej) => https.get(u, (r) => { let d = ""; r.on("data", (c) => (d += c)); r.on("end", () => res({ status: r.statusCode, body: d })); }).on("error", rej));
 const rows = JSON.parse(fs.readFileSync(path.join(__dirname, "work", `audit-${lang}.json`), "utf8"));
 const force = new Set((process.argv[3] || "").split("|").filter(Boolean));

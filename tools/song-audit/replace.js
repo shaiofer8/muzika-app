@@ -7,7 +7,7 @@ const { classify } = require("../song-agent/match");
 const { OFFICIAL, strictOk } = require("./strict");
 const [lang, list] = process.argv.slice(2);
 const FILE = path.join(__dirname, "..", "..", "songs", `${lang}.js`);
-const KEY = fs.readFileSync("C:/Users/shaio/.muzika-youtube-key.txt", "utf8").trim();
+const KEY = fs.readFileSync("C:/Users/shaio/secrets/muzika/.muzika-youtube-key.txt", "utf8").trim();
 const get = (u) => new Promise((res, rej) => https.get(u, (r) => { let d = ""; r.on("data", (c) => (d += c)); r.on("end", () => res({ status: r.statusCode, body: d })); }).on("error", rej));
 
 (async () => {
