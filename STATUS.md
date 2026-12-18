@@ -29,7 +29,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 - `index.html`, `style.css`, `lang.js`, `i18n.js`, `score.js`: one owner at a time.
 
 ## Tests
-- Full offline suite (`node --test tests/*.test.js`): 19/19 green on 2026-12-18 after the MZ-201 scope-check fix (branch `claude/awesome-meitner-1f64sn`, not merged to `main` yet). Spec: `_bmad-output/specs/spec-test-suite-health`.
+- Full offline suite (`node --test tests/*.test.js`): 19/19 green on 2026-12-18 after the MZ-201 scope-check fix (merged to `main` 2026-12-18). Spec: `_bmad-output/specs/spec-test-suite-health`.
 - Android bundle: built and signed (versionCode 8). Not run on a device.
 - Web: checked on live site after deploy (labels, privacy page). Not checked on a real phone.
 - Song agent: last run 2026-10-19 succeeded.
