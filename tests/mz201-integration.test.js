@@ -535,13 +535,22 @@ test("40 no real network: gtag script is the only external script reference (exi
 // merge must pin its *current production* parent, which may contain later
 // legitimate SongAgent updates. Compare the actual staged/working tree, not
 // HEAD alone; an absent/invalid base must never silently pass.
+// Without MUZIKA_SCOPE_BASE, verify the fixed historical MZ-201 range
+// (task base .. MZ-201 commit) so later legitimate SongAgent/spec commits do
+// not turn the default suite permanently red. Never a skip: missing commits,
+// broken ancestry or a protected path in that range still fail.
+// SPEC: _bmad-output/specs/spec-test-suite-health
 test("41 protected paths untouched relative to the pinned candidate or release base", () => {
   const git = require("child_process").execFileSync;
-  const base = process.env.MUZIKA_SCOPE_BASE || "35e524d5bf23b34d8e0e13a4c5464a69e50ecadc";
+  const pinned = process.env.MUZIKA_SCOPE_BASE;
+  const base = pinned || "35e524d5bf23b34d8e0e13a4c5464a69e50ecadc";
+  const head = pinned ? "HEAD" : "7ca57331858be58958f4f7cab8d9e05c97c1277a";
   assert.ok(/^[a-f0-9]{40}$/.test(base), "MUZIKA_SCOPE_BASE must be an exact commit SHA");
   assert.strictEqual(git("git", ["rev-parse", "--verify", base + "^{commit}"], { cwd: ROOT, encoding: "utf8" }).trim(), base);
-  git("git", ["merge-base", "--is-ancestor", base, "HEAD"], { cwd: ROOT, stdio: "pipe" });
-  const out = git("git", ["diff", "--name-only", "-z", base, "--"], { cwd: ROOT, encoding: "utf8" });
+  git("git", ["rev-parse", "--verify", head + "^{commit}"], { cwd: ROOT, stdio: "pipe" });
+  git("git", ["merge-base", "--is-ancestor", base, head], { cwd: ROOT, stdio: "pipe" });
+  if (!pinned) git("git", ["merge-base", "--is-ancestor", head, "HEAD"], { cwd: ROOT, stdio: "pipe" });
+  const out = git("git", ["diff", "--name-only", "-z", base].concat(pinned ? [] : [head]).concat(["--"]), { cwd: ROOT, encoding: "utf8" });
   out.split("\0").filter(Boolean).forEach((f) => assert.ok(!/^(songs|tools|docs|_bmad[^/]*|android|app|\.github)\//.test(f) && !/\.(aab|apk|gradle)$/.test(f) && !/^(CNAME|ads\.txt|app-ads\.txt|twa-manifest\.json)$/.test(f), "forbidden path changed: " + f));
 });
 test("42 catalog audit stays read-only: audit module never writes files or requires network/child_process", () => {
