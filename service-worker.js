@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v48"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v49"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -45,7 +45,8 @@ const APP_NAVIGATION = new Set(["/", "/index.html"]);
 //  - any other query on a SHELL file: rejected (400) - never fetched from the network, so an
 //    older controlled client can never pull a shell from a newer/mismatched deploy.
 //  - any other query on a language pack: passed straight to the network, never cached.
-//  - a damaged shell is repaired on navigation only, before serving HTML; assets never fall back to unverified network bytes.
+//  - a damaged shell is repaired from the same verified generation before HTML is served (and on a later asset miss);
+//    assets never fall back to unverified network bytes. A newer live generation retires the damaged worker.
 //  - only app entry navigations are intercepted; preserve their original query URL.
 //  - paths outside the shell/supported packs, non-GET, Range and cross-origin are not intercepted.
 const HARMLESS_QUERY_KEYS = ["v", "ver", "version", "cb", "t", "ts", "_"];
@@ -65,6 +66,28 @@ function offlineResponse() {
     statusText: "Offline",
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+// Pages shown instead of the app (SPEC-offline-shell-recovery CAP-4). Self-contained, Hebrew + English,
+// never a blank screen: the Android wrapper has no error UI of its own.
+const PAGE_STYLE = "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f1f;color:#f4f1ff;" +
+  "font:18px/1.5 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}" +
+  "h1{font-size:26px;margin:0 0 8px}button{margin-top:20px;font:inherit;font-weight:700;padding:14px 32px;border:0;border-radius:999px;background:#c3b1ff;color:#13102a}";
+function servicePage(title, en, he, script) {
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    "<title>Muzika - " + title + "</title><style>" + PAGE_STYLE + "</style></head><body><main><h1>" + title + "</h1><p>" + en + "</p>" +
+    '<p dir="rtl" lang="he">' + he + '</p><button id="retry" type="button" onclick="location.reload()">Try again · נסו שוב</button></main>' +
+    "<script>" + script + "</script></body></html>";
+  return new Response(html, { status: 503, statusText: title, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+function offlinePage() {
+  return servicePage("Offline", "The game could not be loaded. Check the connection and try again.",
+    "המשחק לא נטען. בדקו את החיבור ונסו שוב.", "addEventListener('online',function(){location.reload()});");
+}
+function updatingPage() {
+  // Reloads by itself at most twice per tab session, so a failed retirement can never loop.
+  return servicePage("Updating", "A new version is being installed.", "גרסה חדשה מותקנת.",
+    "try{var k='muzika-sw-retire',n=+(sessionStorage.getItem(k)||0);if(n<2){sessionStorage.setItem(k,n+1);setTimeout(function(){location.reload()},400)}}catch(e){}");
 }
 
 function installShell() {
@@ -100,51 +123,78 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// One repair at a time. No page receives cached HTML until the shell is complete.
-// A deployed shell change must bump CACHE_NAME (the existing release invariant).
+// One repair at a time. A page only receives cached HTML when every REQUIRED shell file is present.
+// A deployed shell change must bump CACHE_NAME (the existing release invariant); repair only writes
+// network bytes after the live worker proves the same generation.
+const OPTIONAL_SHELL = new Set(["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"]);
+const REQUIRED_SHELL = APP_SHELL.filter((url) => !OPTIONAL_SHELL.has(url));
+const REPAIR_TIMEOUT_MS = 20000;
+const WORKER_URL = (self.location && self.location.pathname) || "/service-worker.js";
 let repairInFlight = null;
-async function missingShell(cache) {
-  const hits = await Promise.all(APP_SHELL.map((url) => cache.match(url)));
-  return APP_SHELL.filter((_, i) => !hits[i]);
+async function missingShell(cache, list) {
+  const files = list || APP_SHELL;
+  const hits = await Promise.all(files.map((url) => cache.match(url)));
+  return files.filter((_, i) => !hits[i]);
+}
+function withTimeout(promise, ms) {
+  if (typeof setTimeout !== "function") return promise;
+  let timer;
+  const expiry = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("repair timed out")), ms); });
+  return Promise.race([promise, expiry]).finally(() => { if (typeof clearTimeout === "function") clearTimeout(timer); });
 }
 async function networkWorkerSource() {
-  const res = await fetch(new Request("/service-worker.js", { cache: "no-store", redirect: "error" }));
+  const res = await fetch(new Request(WORKER_URL, { cache: "no-store", redirect: "error" }));
   if (!res || !res.ok || res.type === "opaque") throw new Error("worker version unavailable");
   const source = await res.text();
   const match = /^const CACHE_NAME = "([^"]+)";/m.exec(source);
-  if (!match || match[1] !== CACHE_NAME) throw new Error("different shell generation");
+  if (!match) throw new Error("worker version unreadable");
+  if (match[1] !== CACHE_NAME) { const e = new Error("different shell generation"); e.generation = true; throw e; }
   return source;
+}
+async function fetchComplete(url) {
+  const res = await fetch(new Request(url, { cache: "reload", redirect: "error" }));
+  if (!res || !res.ok || res.type === "opaque") throw new Error("repair fetch failed: " + url);
+  // Read the whole body before anything is written, so a dropped connection never stores half a file.
+  const body = await res.arrayBuffer();
+  return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 function repairShell(cache) {
   if (repairInFlight) return repairInFlight;
-  repairInFlight = (async () => {
+  repairInFlight = withTimeout((async () => {
     const missing = await missingShell(cache);
     if (!missing.length) return;
     const versionBefore = await networkWorkerSource();
-    // Stage every missing response before writing any cache entries.
-    const responses = await Promise.all(missing.map(async (url) => {
-      const res = await fetch(new Request(url, { cache: "reload", redirect: "error" }));
-      if (!res || !res.ok || res.type === "opaque") throw new Error("repair fetch failed: " + url);
-      return res;
-    }));
+    const responses = await Promise.all(missing.map(fetchComplete));
     // Reject a deployment that changes the worker during this recovery.
     if (await networkWorkerSource() !== versionBefore) throw new Error("deployment changed during repair");
     const writes = await Promise.allSettled(missing.map((url, i) => Promise.resolve().then(() => cache.put(url, responses[i]))));
     if (writes.some((r) => r.status === "rejected") || (await missingShell(cache)).length) {
       throw new Error("shell repair incomplete");
     }
-  })().finally(() => { repairInFlight = null; });
+  })(), REPAIR_TIMEOUT_MS).finally(() => { repairInFlight = null; });
   return repairInFlight;
 }
-async function handleNavigation(request) {
+// A newer generation is live and this damaged one cannot be completed without mixing deploys.
+// Retire this registration: the next load bypasses it, loads from the network and registers the new worker.
+async function retireForNewGeneration() {
+  try { await caches.delete(CACHE_NAME); } catch (_) { /* nothing to clean */ }
+  try { if (self.registration && self.registration.unregister) await self.registration.unregister(); } catch (_) { /* best effort */ }
+  return updatingPage();
+}
+async function handleNavigation(request, event) {
   try {
     const cache = await caches.open(CACHE_NAME);
-    if (repairInFlight) await repairInFlight;
-    if ((await missingShell(cache)).length) await repairShell(cache);
-    if ((await missingShell(cache)).length) return offlineResponse();
-    const hit = await cache.match(request, { ignoreSearch: true }) || await cache.match("/index.html");
-    return hit || offlineResponse();
-  } catch (_) { return offlineResponse(); }
+    if (repairInFlight) await repairInFlight.catch(() => {});
+    if ((await missingShell(cache, REQUIRED_SHELL)).length) {
+      try { await repairShell(cache); } catch (e) { if (e && e.generation) return retireForNewGeneration(); }
+      if ((await missingShell(cache, REQUIRED_SHELL)).length) return offlinePage();
+    } else if (event && typeof event.waitUntil === "function" && (await missingShell(cache)).length) {
+      // Only optional files (icons, manifest, "/" alias) are gone: open the app now, repair them in the background.
+      event.waitUntil(repairShell(cache).catch(() => {}));
+    }
+    const hit = (await cache.match(request, { ignoreSearch: true })) || (await cache.match("/index.html"));
+    return hit || offlinePage();
+  } catch (_) { return offlinePage(); }
 }
 
 function handleAsset(request, url) {
@@ -161,8 +211,8 @@ function handleAsset(request, url) {
       if (hit) return hit;
       // Controlled shell misses cannot be repaired with unversioned network bytes safely.
       if (!isPack || isShell) {
-        if (repairInFlight) return repairInFlight.then(() => cache.match(key)).then((repaired) => repaired || offlineResponse());
-        return offlineResponse();
+        // Evicted after the page loaded: repair from the same verified generation, never raw network bytes.
+        return repairShell(cache).catch(() => {}).then(() => cache.match(key)).then((repaired) => repaired || offlineResponse());
       }
       return fetch(new Request(key)).then(async (res) => {
         if (res && res.ok && res.type !== "opaque") {
@@ -184,7 +234,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return; // YouTube, analytics, fonts, ...
   if (request.mode === "navigate") {
     if (!APP_NAVIGATION.has(url.pathname)) return;
-    event.respondWith(handleNavigation(request));
+    event.respondWith(handleNavigation(request, event));
     return;
   }
   if (APP_SHELL.indexOf(url.pathname) === -1 && !SONG_PACKS.has(url.pathname)) return;
