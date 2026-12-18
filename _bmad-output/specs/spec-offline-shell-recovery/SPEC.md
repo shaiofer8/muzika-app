@@ -27,7 +27,9 @@ storage by hand.
 - **CAP-2: Repair only the missing files, from the same generation.** If required files are missing, the navigation
   waits for one single-flight repair: fetch the network `service-worker.js` (at `self.location.pathname`) and require
   its `CACHE_NAME` to equal ours, download each missing file completely into memory, re-check the worker generation,
-  then write all files and verify. A body that fails mid-download is never written. The repair gives up after 20 s.
+  then write all files and verify. A body that fails mid-download is never written. The repair gives up after 20 s:
+  its AbortController cancels every request of that repair, and the signal is checked after each download and right
+  before the writes, so a timed-out repair never writes late and never collides with the next repair.
   Asset requests that miss the shell cache (eviction after load) run the same repair before answering.
   - **success:** partial and full deletion both recover on the next launch with no manual step; three windows at once
     share one repair; an evicted asset is served 200 after repair.
@@ -41,6 +43,12 @@ storage by hand.
   timeout), the navigation answers a bilingual (Hebrew + English) HTML page with a "Try again" button that also
   reloads by itself when the device comes back online. Asset misses still answer the plain-text 503.
   - **success:** offline + damaged cache shows the page; reconnecting boots the app.
+
+- **CAP-5: Migration from the production worker (v46).** Clients already on v46 with a damaged cache install the new
+  worker in the background on their next online launch (v46 itself cannot be changed). It takes over once every
+  window of the app is closed, removes the v46 cache and keeps user data.
+  - **success:** damaged v46 with three windows open: new worker installs and waits; after closing all windows and
+    reopening, the app boots on the new version, only the new cache remains, localStorage is intact.
 
 ## Constraints
 

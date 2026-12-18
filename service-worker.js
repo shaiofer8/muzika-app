@@ -136,43 +136,71 @@ async function missingShell(cache, list) {
   const hits = await Promise.all(files.map((url) => cache.match(url)));
   return files.filter((_, i) => !hits[i]);
 }
-function withTimeout(promise, ms) {
+// Each repair owns an AbortController. On timeout the controller aborts every request of that repair
+// (headers and body), and the repair checks the signal before it writes, so a timed-out repair can
+// never write late or race a newer repair.
+function newAbort() {
+  if (typeof AbortController === "function") return new AbortController();
+  const stub = { signal: { aborted: false }, abort() { stub.signal.aborted = true; } };
+  return stub;
+}
+function withTimeout(promise, ms, controller) {
   if (typeof setTimeout !== "function") return promise;
   let timer;
-  const expiry = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("repair timed out")), ms); });
+  const expiry = new Promise((_, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error("repair timed out")); }, ms);
+  });
   return Promise.race([promise, expiry]).finally(() => { if (typeof clearTimeout === "function") clearTimeout(timer); });
 }
-async function networkWorkerSource() {
-  const res = await fetch(new Request(WORKER_URL, { cache: "no-store", redirect: "error" }));
+function checkLive(signal) {
+  if (signal.aborted) throw new Error("repair aborted");
+}
+function repairRequest(url, cacheMode, signal) {
+  const init = { cache: cacheMode, redirect: "error" };
+  if (typeof AbortSignal === "function" && signal instanceof AbortSignal) init.signal = signal;
+  return new Request(url, init);
+}
+async function networkWorkerSource(signal) {
+  const res = await fetch(repairRequest(WORKER_URL, "no-store", signal));
   if (!res || !res.ok || res.type === "opaque") throw new Error("worker version unavailable");
   const source = await res.text();
+  checkLive(signal);
   const match = /^const CACHE_NAME = "([^"]+)";/m.exec(source);
   if (!match) throw new Error("worker version unreadable");
   if (match[1] !== CACHE_NAME) { const e = new Error("different shell generation"); e.generation = true; throw e; }
   return source;
 }
-async function fetchComplete(url) {
-  const res = await fetch(new Request(url, { cache: "reload", redirect: "error" }));
+async function fetchComplete(url, signal) {
+  const res = await fetch(repairRequest(url, "reload", signal));
   if (!res || !res.ok || res.type === "opaque") throw new Error("repair fetch failed: " + url);
   // Read the whole body before anything is written, so a dropped connection never stores half a file.
   const body = await res.arrayBuffer();
+  checkLive(signal);
   return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 function repairShell(cache) {
   if (repairInFlight) return repairInFlight;
-  repairInFlight = withTimeout((async () => {
+  const controller = newAbort();
+  const signal = controller.signal;
+  const run = withTimeout((async () => {
     const missing = await missingShell(cache);
+    checkLive(signal);
     if (!missing.length) return;
-    const versionBefore = await networkWorkerSource();
-    const responses = await Promise.all(missing.map(fetchComplete));
+    const versionBefore = await networkWorkerSource(signal);
+    const responses = await Promise.all(missing.map((url) => fetchComplete(url, signal)));
     // Reject a deployment that changes the worker during this recovery.
-    if (await networkWorkerSource() !== versionBefore) throw new Error("deployment changed during repair");
-    const writes = await Promise.allSettled(missing.map((url, i) => Promise.resolve().then(() => cache.put(url, responses[i]))));
+    if (await networkWorkerSource(signal) !== versionBefore) throw new Error("deployment changed during repair");
+    // Last gate: no await between this check and starting the writes, so a timer cannot slip in between.
+    checkLive(signal);
+    const writes = await Promise.allSettled(missing.map((url, i) => {
+      try { return cache.put(url, responses[i]); } catch (e) { return Promise.reject(e); }
+    }));
     if (writes.some((r) => r.status === "rejected") || (await missingShell(cache)).length) {
       throw new Error("shell repair incomplete");
     }
-  })(), REPAIR_TIMEOUT_MS).finally(() => { repairInFlight = null; });
-  return repairInFlight;
+  })(), REPAIR_TIMEOUT_MS, controller).finally(() => { if (repairInFlight === run) repairInFlight = null; });
+  repairInFlight = run;
+  return run;
 }
 // A newer generation is live and this damaged one cannot be completed without mixing deploys.
 // Retire this registration: the next load bypasses it, loads from the network and registers the new worker.

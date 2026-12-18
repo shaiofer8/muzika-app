@@ -11,6 +11,14 @@ const CUR = /const CACHE_NAME = "([^"]+)"/.exec(SW_SRC)[1];
 const SHELL = (/APP_SHELL = \[([\s\S]*?)\]/.exec(SW_SRC)[1].match(/"([^"]+)"/g) || []).map((s) => s.slice(1, -1));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".xml": "application/xml", ".txt": "text/plain" };
 
+const { execFileSync } = require("child_process");
+let SW_V46 = null;
+try { SW_V46 = execFileSync("git", ["show", "845777a:service-worker.js"], { cwd: ROOT, encoding: "utf8" }); } catch (e) { /* fall back below */ }
+if (!SW_V46 || SW_V46.indexOf('const CACHE_NAME = "muzika-app-v46"') < 0) {
+  try { SW_V46 = execFileSync("git", ["show", "origin/main:service-worker.js"], { cwd: ROOT, encoding: "utf8" }); } catch (e) { SW_V46 = null; }
+}
+if (SW_V46 && SW_V46.indexOf('const CACHE_NAME = "muzika-app-v46"') < 0) SW_V46 = null;
+
 let pw = null;
 try { pw = require("playwright"); } catch (e) { /* reported as BLOCKED below */ }
 
@@ -20,7 +28,7 @@ function serve() {
     const srv = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split("?")[0]); if (p === "/") p = "/index.html";
       if (srv.fail.has(p)) { req.socket.destroy(); return; }
-      if (srv.hang.has(p)) { srv.hung.push(rsp); return; } // never answers (stalled connection)
+      if (srv.hang.has(p)) { rsp.clientClosed = false; rsp.on("close", () => { if (!rsp.writableEnded) rsp.clientClosed = true; }); srv.hung.push(rsp); return; } // never answers (stalled connection)
       if (p === "/service-worker.js" && srv.swOverride) {
         rsp.writeHead(200, { "Content-Type": TYPES[".js"], "Cache-Control": "no-store" }); return rsp.end(srv.swOverride);
       }
@@ -43,7 +51,7 @@ async function newContext(browser, opts) {
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   return ctx;
 }
-const booted = "document.readyState==='complete' && typeof window.MuzikaScore==='object' && !!document.querySelector('.team-chip-plus')";
+const booted = "document.readyState==='complete' && typeof window.MuzikaScore==='object' && typeof window.MuzikaApp==='object' && !!document.querySelector('.team-chip-plus')";
 async function waitBoot(page, ms) {
   try { await page.waitForFunction(booted, null, { timeout: ms || 8000 }); return true; } catch (e) { return false; }
 }
@@ -236,6 +244,72 @@ async function run() {
       srv.hang.clear(); srv.hung.splice(0).forEach((r) => { try { r.destroy(); } catch (e) {} });
       await page.reload({ waitUntil: "load" });
       check(await waitBoot(page, 15000), "S15 next launch after the stall boots");
+      await ctx.close();
+    }
+    // S16 a timed-out repair is really cancelled: its request is aborted, a late server answer is never
+    // written, and it cannot collide with the next repair
+    {
+      const ctx = await newContext(browser); const page = await ctx.newPage();
+      await controlled(page, base); await waitBoot(page);
+      await drop(page, ["/app.js"]); srv.hang.add("/app.js");
+      await page.reload({ waitUntil: "load", timeout: 60000 }).catch(() => {});
+      const stale = srv.hung.splice(0);
+      await new Promise((r) => setTimeout(r, 500));
+      check(stale.length > 0 && stale.every((r) => r.clientClosed), "S16 timed-out repair download aborted by the worker (" + stale.length + " request(s), closed by client: " + stale.map((r) => r.clientClosed).join(",") + ")");
+      // A new repair runs and completes while the stale requests are still open on the server.
+      srv.hang.clear();
+      await page.reload({ waitUntil: "load" });
+      check(await waitBoot(page, 15000), "S16 new repair after the timeout boots the app");
+      // The server now answers the stale requests late, with bytes that must never reach the cache.
+      stale.forEach((r) => { try { r.writeHead(200, { "Content-Type": TYPES[".js"] }); r.end("/* STALE LATE WRITE */"); } catch (e) {} });
+      await new Promise((r) => setTimeout(r, 1500));
+      const body = await page.evaluate((name) => caches.open(name).then((c) => c.match("/app.js")).then((r) => (r ? r.text() : "")), CUR);
+      check(body.length > 1000 && body.indexOf("STALE LATE WRITE") < 0, "S16 late answer to a timed-out repair never written to the cache (app.js " + body.length + " bytes)");
+      await page.reload({ waitUntil: "load" });
+      check(await waitBoot(page), "S16 app still boots after the late answer");
+      await ctx.close();
+    }
+    // S17 real production worker v46 with a damaged cache and three windows open, then this version is deployed
+    if (!SW_V46) check(false, "S17 production v46 worker source not found in git (845777a or origin/main)");
+    else {
+      const ctx = await newContext(browser); const first = await ctx.newPage();
+      srv.swOverride = SW_V46;
+      await controlled(first, base); await waitBoot(first);
+      const v46ok = await first.evaluate(() => caches.keys());
+      check(v46ok.indexOf("muzika-app-v46") >= 0, "S17 production v46 installed: " + JSON.stringify(v46ok));
+      await first.evaluate(() => localStorage.setItem("mz230-v46-probe", "keep-me"));
+      await first.evaluate(() => caches.open("muzika-app-v46").then((c) => Promise.all(["/app.js", "/i18n.js", "/style.css"].map((u) => c.delete(u)))));
+      const pages = [first, await ctx.newPage(), await ctx.newPage()];
+      await Promise.all(pages.map((p, i) => (i === 0 ? p.reload({ waitUntil: "load" }) : p.goto(base + "/", { waitUntil: "load" }))));
+      const v46status = await Promise.all(pages.map((p) => p.evaluate(() => fetch("/app.js").then((r) => r.status))));
+      const blank = await Promise.all(pages.map((p) => waitBoot(p, 3000)));
+      check(v46status.every((x) => x === 503) && blank.every((x) => !x), "S17 baseline: damaged v46 fails closed in all 3 windows (app.js " + v46status.join(",") + ", booted " + blank.join(",") + ")");
+      // Deploy this version. The open windows' next navigation fetches the new worker, which installs and waits.
+      srv.swOverride = null;
+      await Promise.all(pages.map((p) => p.reload({ waitUntil: "load" }).catch(() => {})));
+      let waiting = false;
+      for (let i = 0; i < 40 && !waiting; i++) {
+        waiting = await first.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => !!(r && r.waiting && r.waiting.state === "installed")));
+        if (!waiting) await new Promise((r) => setTimeout(r, 500));
+      }
+      check(waiting, "S17 new worker installed next to the damaged v46 while 3 windows are open");
+      // The player closes the app (every window), then opens it again.
+      for (const p of pages) await p.close();
+      const again = await ctx.newPage();
+      await again.goto(base + "/", { waitUntil: "load" });
+      let booted = await waitBoot(again, 15000);
+      if (!booted) { await again.reload({ waitUntil: "load" }); booted = await waitBoot(again, 15000); }
+      check(booted, "S17 after closing all windows and reopening, the app boots on the new version");
+      const st = await again.evaluate(() => Promise.all([caches.keys(), navigator.serviceWorker.getRegistration().then((r) => r && r.active ? r.active.state : null), localStorage.getItem("mz230-v46-probe")]));
+      check(st[0].indexOf("muzika-app-v46") < 0 && st[0].indexOf(CUR) >= 0, "S17 damaged v46 cache removed, " + CUR + " in place: " + JSON.stringify(st[0]));
+      check(st[2] === "keep-me", "S17 user data kept across v46 -> " + CUR);
+      check((await missingNow(again)).length === 0, "S17 new cache complete");
+      // Three windows on the new version at once, one of them after fresh damage: all boot.
+      await drop(again, ["/app.js", "/style.css"]);
+      const more = [again, await ctx.newPage(), await ctx.newPage()];
+      await Promise.all(more.map((p, i) => (i === 0 ? p.reload({ waitUntil: "load" }) : p.goto(base + "/", { waitUntil: "load" }))));
+      const ok = await Promise.all(more.map((p) => waitBoot(p, 10000)));
+      check(ok.every(Boolean), "S17 three windows on " + CUR + " with a damaged cache all boot (" + ok.join(",") + ")");
       await ctx.close();
     }
     // S11 no repeated blank screen: five damage/relaunch cycles in a row
