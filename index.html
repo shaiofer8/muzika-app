@@ -9,6 +9,22 @@
       document.documentElement.className += h <= 800 ? " screen-short" : h <= 900 ? " screen-regular" : " screen-tall";
     })();
   </script>
+  <script>
+    // SPEC-sw-health-telemetry CAP-2: boot watchdog. No dependency on any shell file, so it runs even when
+    // every script fails. 15 s without the app booted: report now if possible, and leave a marker that the
+    // next good start reports (analytics.js) when it could not be sent live.
+    (function () {
+      function booted() { return typeof window.MuzikaApp === "object" && typeof window.MuzikaScore === "object"; }
+      setTimeout(function () {
+        if (booted()) return;
+        var mark = "1";
+        try {
+          if (navigator.onLine !== false && window.MuzikaAnalytics && window.MuzikaAnalytics.handoff && window.MuzikaAnalytics.handoff("boot_stalled", { delivery: "live" })) mark = "live";
+        } catch (e) { /* reported on the next start instead */ }
+        try { window.localStorage.setItem("muzika-boot-stalled", mark); } catch (e) { /* storage unavailable */ }
+      }, 15000);
+    })();
+  </script>
   <title>מי מזהה את השיר? משחק ניחוש שירים לקבוצות</title>
   <meta name="description" content="משחק ניחוש שירים למסיבה ולערב חברים: שיר מתנגן, הקבוצה שמזהה ראשונה מקבלת נקודה. חינם, בלי הרשמה, מכל טלפון." />
   <meta property="og:type" content="website" />

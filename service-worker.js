@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v49"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v50"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -123,6 +123,115 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// SPEC-sw-health-telemetry CAP-1: outcome counters kept in the worker's own IndexedDB (never Cache Storage,
+// so cache cleanup cannot touch them), one aggregated record per outcome per day, at most TELE_MAX records.
+// The page drains them on its next good start (CAP-3). Every call is best effort and never affects recovery.
+const TELE_DB = "muzika-sw-telemetry";
+const TELE_STORE = "outcomes";
+const TELE_PENDING = "claimed"; // batches handed to a page, kept until that page acknowledges them
+const TELE_CLAIM_MS = 60000;   // an unacknowledged batch returns to the queue after this
+const TELE_MAX = 50;
+const SW_TOKEN = CACHE_NAME.slice(CACHE_PREFIX.length); // e.g. "v50"
+function teleDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined" || !indexedDB) { reject(new Error("no indexedDB")); return; }
+    const req = indexedDB.open(TELE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(TELE_STORE)) db.createObjectStore(TELE_STORE, { keyPath: "key" });
+      if (!db.objectStoreNames.contains(TELE_PENDING)) db.createObjectStore(TELE_PENDING, { keyPath: "token" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function teleTx(db, mode, work, stores) {
+  return new Promise((resolve, reject) => {
+    const names = stores || [TELE_STORE];
+    const tx = db.transaction(names, mode);
+    const st = names.map((n) => tx.objectStore(n));
+    let out;
+    Promise.resolve(work(...st)).then((v) => { out = v; }, reject);
+    tx.oncomplete = () => { db.close(); resolve(out); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+  });
+}
+const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+function note(type, fields, event) {
+  const f = fields || {};
+  const day = new Date().toISOString().slice(0, 10);
+  const key = [type, f.result || "", f.trigger || "", day].join("|");
+  const work = teleDb().then((db) => teleTx(db, "readwrite", async (store) => {
+    const prev = await reqP(store.get(key));
+    if (!prev) {
+      const count = await reqP(store.count());
+      if (count >= TELE_MAX) return; // bounded: a broken device cannot grow the store
+    }
+    const rec = prev || { key, type, result: f.result || null, trigger: f.trigger || null, missing: 0, count: 0 };
+    rec.count += 1;
+    if (typeof f.missing === "number") rec.missing = Math.max(rec.missing, f.missing);
+    store.put(rec);
+  })).catch(() => {});
+  if (event && typeof event.waitUntil === "function") { try { event.waitUntil(work); } catch (_) { /* response already sent */ } }
+  return work;
+}
+// Atomic claim: one transaction moves every queued record into a claimed batch with a fresh token, so two pages
+// draining at once never receive the same counts. Increments recorded after the claim start new records.
+// A batch nobody acknowledged within TELE_CLAIM_MS (page closed mid-delivery) is merged back first.
+function teleTake() {
+  const token = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  return teleDb().then((db) => teleTx(db, "readwrite", async (store, pending) => {
+    const now = Date.now();
+    for (const batch of await reqP(pending.getAll())) {
+      if (now - batch.t < TELE_CLAIM_MS) continue;
+      for (const r of batch.records) {
+        const cur = await reqP(store.get(r.key));
+        if (cur) { cur.count += r.count; cur.missing = Math.max(cur.missing, r.missing); store.put(cur); } else store.put(r);
+      }
+      pending.delete(batch.token);
+    }
+    const records = await reqP(store.getAll());
+    if (!records.length) return { token: null, records: [] };
+    for (const r of records) store.delete(r.key);
+    pending.put({ token, t: now, records });
+    return { token, records };
+  }, [TELE_STORE, TELE_PENDING])).catch(() => ({ token: null, records: [] }));
+}
+// The page confirms which records it handed to the provider. Those are dropped; any it could not hand over go back
+// to the queue. A token is honoured once; an unknown or already used token changes nothing.
+function teleAck(token, sentKeys) {
+  if (typeof token !== "string") return Promise.resolve();
+  const sent = new Set(Array.isArray(sentKeys) ? sentKeys : []);
+  return teleDb().then((db) => teleTx(db, "readwrite", async (store, pending) => {
+    const batch = await reqP(pending.get(token));
+    if (!batch) return;
+    pending.delete(token);
+    for (const r of batch.records) {
+      if (sent.has(r.key)) continue;
+      const cur = await reqP(store.get(r.key));
+      if (cur) { cur.count += r.count; cur.missing = Math.max(cur.missing, r.missing); store.put(cur); } else store.put(r);
+    }
+  }, [TELE_STORE, TELE_PENDING])).catch(() => {});
+}
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  const port = event.ports && event.ports[0];
+  if (data.type === "mz-telemetry-take" && port) {
+    const work = teleTake().then((claim) => port.postMessage({ sw: SW_TOKEN, token: claim.token, records: claim.records }));
+    if (typeof event.waitUntil === "function") event.waitUntil(work);
+  } else if (data.type === "mz-telemetry-ack") {
+    const work = teleAck(data.token, data.sent).then(() => { if (port) port.postMessage({ ok: true }); });
+    if (typeof event.waitUntil === "function") event.waitUntil(work);
+  }
+});
+function repairOutcome(e) {
+  if (!e) return "ok";
+  if (e.generation) return "generation";
+  if (/timed out|aborted/.test(String(e.message))) return "timeout";
+  if (self.navigator && self.navigator.onLine === false) return "offline";
+  return "failed";
+}
+
 // One repair at a time. A page only receives cached HTML when every REQUIRED shell file is present.
 // A deployed shell change must bump CACHE_NAME (the existing release invariant); repair only writes
 // network bytes after the live worker proves the same generation.
@@ -178,14 +287,16 @@ async function fetchComplete(url, signal) {
   checkLive(signal);
   return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
-function repairShell(cache) {
+function repairShell(cache, trigger, event) {
   if (repairInFlight) return repairInFlight;
+  let missingCount = 0;
   const controller = newAbort();
   const signal = controller.signal;
   const run = withTimeout((async () => {
     const missing = await missingShell(cache);
     checkLive(signal);
     if (!missing.length) return;
+    missingCount = missing.length;
     const versionBefore = await networkWorkerSource(signal);
     const responses = await Promise.all(missing.map((url) => fetchComplete(url, signal)));
     // Reject a deployment that changes the worker during this recovery.
@@ -198,34 +309,39 @@ function repairShell(cache) {
     if (writes.some((r) => r.status === "rejected") || (await missingShell(cache)).length) {
       throw new Error("shell repair incomplete");
     }
-  })(), REPAIR_TIMEOUT_MS, controller).finally(() => { if (repairInFlight === run) repairInFlight = null; });
+  })(), REPAIR_TIMEOUT_MS, controller).then(
+    () => { if (missingCount) note("repair", { result: "ok", trigger, missing: missingCount }, event); },
+    (e) => { note("repair", { result: repairOutcome(e), trigger, missing: missingCount }, event); throw e; }
+  ).finally(() => { if (repairInFlight === run) repairInFlight = null; });
   repairInFlight = run;
   return run;
 }
 // A newer generation is live and this damaged one cannot be completed without mixing deploys.
 // Retire this registration: the next load bypasses it, loads from the network and registers the new worker.
-async function retireForNewGeneration() {
+async function retireForNewGeneration(event) {
+  note("retire", {}, event); // never awaited: telemetry must not delay recovery
   try { await caches.delete(CACHE_NAME); } catch (_) { /* nothing to clean */ }
   try { if (self.registration && self.registration.unregister) await self.registration.unregister(); } catch (_) { /* best effort */ }
   return updatingPage();
 }
 async function handleNavigation(request, event) {
+  const offline = () => { note("offline_page", {}, event); return offlinePage(); };
   try {
     const cache = await caches.open(CACHE_NAME);
     if (repairInFlight) await repairInFlight.catch(() => {});
     if ((await missingShell(cache, REQUIRED_SHELL)).length) {
-      try { await repairShell(cache); } catch (e) { if (e && e.generation) return retireForNewGeneration(); }
-      if ((await missingShell(cache, REQUIRED_SHELL)).length) return offlinePage();
+      try { await repairShell(cache, "navigation", event); } catch (e) { if (e && e.generation) return retireForNewGeneration(event); }
+      if ((await missingShell(cache, REQUIRED_SHELL)).length) return offline();
     } else if (event && typeof event.waitUntil === "function" && (await missingShell(cache)).length) {
       // Only optional files (icons, manifest, "/" alias) are gone: open the app now, repair them in the background.
-      event.waitUntil(repairShell(cache).catch(() => {}));
+      event.waitUntil(repairShell(cache, "background", event).catch(() => {}));
     }
     const hit = (await cache.match(request, { ignoreSearch: true })) || (await cache.match("/index.html"));
-    return hit || offlinePage();
-  } catch (_) { return offlinePage(); }
+    return hit || offline();
+  } catch (_) { return offline(); }
 }
 
-function handleAsset(request, url) {
+function handleAsset(request, url, event) {
   const isPack = SONG_PACKS.has(url.pathname);
   const isShell = APP_SHELL.indexOf(url.pathname) !== -1;
   const kind = queryKind(url);
@@ -240,7 +356,7 @@ function handleAsset(request, url) {
       // Controlled shell misses cannot be repaired with unversioned network bytes safely.
       if (!isPack || isShell) {
         // Evicted after the page loaded: repair from the same verified generation, never raw network bytes.
-        return repairShell(cache).catch(() => {}).then(() => cache.match(key)).then((repaired) => repaired || offlineResponse());
+        return repairShell(cache, "asset", event).catch(() => {}).then(() => cache.match(key)).then((repaired) => repaired || offlineResponse());
       }
       return fetch(new Request(key)).then(async (res) => {
         if (res && res.ok && res.type !== "opaque") {
@@ -266,5 +382,5 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (APP_SHELL.indexOf(url.pathname) === -1 && !SONG_PACKS.has(url.pathname)) return;
-  event.respondWith(handleAsset(request, url));
+  event.respondWith(handleAsset(request, url, event));
 });

@@ -5,7 +5,7 @@ sources: [service-worker.js, analytics.js, index.html]
 ---
 
 > **Canonical contract**, written before implementation (see `CLAUDE.md`). Draft 2026-12-19.
-> Status: spec only. Not implemented. The release is under a feature freeze; implementation needs the owner's go.
+> Status: implemented 2026-12-19 after the owner's go (service worker `muzika-app-v50`).
 
 # Service-worker health telemetry
 
@@ -29,25 +29,26 @@ still get a screen that never boots.
   - **success:** in the real-browser suite each scenario of `mz230` leaves exactly the expected records.
 
 - **CAP-2: Detect a screen that never boots.** An inline watchdog in `index.html` (no dependency on any shell file)
-  sets a flag in `localStorage` when the page starts and clears it once the app has booted (`window.MuzikaApp` and
-  the score bar present). If the flag is still set on the next start, that start reports one `boot_failed_before`.
-  If GA4 is reachable on the failing page, it also sends `boot_stalled` after 15 s.
-  - **success:** a page whose `app.js` answers 503 produces `boot_stalled` (if online) and `boot_failed_before`
-    on the next good start; a normal start produces neither.
+  checks 15 s after start whether the app booted (`window.MuzikaApp` and `window.MuzikaScore`). If not, it sends
+  `boot_stalled` { delivery: live } when online and analytics loaded, and always leaves a `localStorage` marker
+  (`live` or `1`). The next good start removes the marker and sends `boot_stalled` { delivery: deferred } only when
+  the live report was not possible. A player who closes the app before 15 s is not counted.
+  - **success:** broken `app.js` gives a live report and no resend; broken `app.js` + `analytics.js` gives exactly one
+    deferred report on the next good start; a normal start gives neither.
 
 - **CAP-3: Deliver on the next good start.** When the app boots, `analytics.js` asks the controlling worker for its
   queued records (`postMessage`), sends each as a GA4 event, and the worker deletes only what was acknowledged.
   - **success:** records survive the worker being stopped and restarted; nothing is sent twice; nothing is lost when
     the page closes mid-delivery.
 
-- **CAP-4: Allowlisted, anonymous events.** New allowlist entries in `analytics.js`, same rules as today:
-  - `sw_repair` { result: enum, trigger: enum, missing: n }
-  - `sw_offline_page` {}
-  - `sw_retire_generation` {}
-  - `boot_stalled` {}
-  - `boot_failed_before` {}
-  - `sw_version` sent as a param `sw` = short token (`v49`) on `session_start`, so funnels can be split by version.
-  - **success:** no names, URLs, device ids or song data in any of them; the existing sanitizer drops anything else.
+- **CAP-4: Allowlisted, anonymous events.** New allowlist entries in `analytics.js`, same sanitizer as today:
+  - `sw_repair` { result: ok|failed|timeout|generation|offline, trigger: navigation|asset|background, missing: n, count: n }
+  - `sw_offline_page` { count: n }
+  - `sw_retire_generation` { count: n }
+  - `sw_status` { sw: short token such as `v50`, controlled: b }, once per good start, so funnels can be split by version
+  - `boot_stalled` { delivery: live|deferred }
+  - Taxonomy version stays 2: the events are additive and no existing event changes.
+  - **success:** no names, URLs, file names, cache names, device ids or song data in any of them.
 
 ## Constraints
 
@@ -55,8 +56,10 @@ still get a screen that never boots.
 - The queue is capped (50 records); oldest dropped first; one aggregated record per outcome type per day, so a broken
   device cannot flood GA4.
 - Telemetry never changes recovery behaviour: every telemetry call is wrapped and its failure ignored.
-- Bumps `CACHE_NAME` (worker changes) and keeps every `mz204` / `mz230` scenario green.
-- Consent: if the analytics consent gate (privacy policy / consent banner) is off, records are dropped, not queued.
+- Bumps `CACHE_NAME` to `muzika-app-v50` and keeps every `mz204` / `mz230` scenario green. The worker's only
+  IndexedDB use is its own `muzika-sw-telemetry` database (mz204 test 28).
+- Consent: the app has no separate consent gate; telemetry follows `analytics.js` (nothing is sent when
+  `MEASUREMENT_ID` is empty). Worker records then stay capped on the device and are never sent.
 
 ## Non-goals
 

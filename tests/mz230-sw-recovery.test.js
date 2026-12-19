@@ -65,6 +65,11 @@ const missingNow = (page) => page.evaluate(([name, shell]) => caches.open(name).
   Promise.all(shell.map((u) => c.match(u).then((r) => (r ? null : u))))).then((a) => a.filter(Boolean)), [CUR, SHELL]);
 const drop = (page, files) => page.evaluate(([name, list]) => caches.open(name).then((c) => Promise.all(list.map((u) => c.delete(u)))), [CUR, files]);
 
+// GA4 calls seen by the page (gtag pushes its arguments to dataLayer; the real gtag.js is cut off by the route).
+const gaEvents = (page) => page.evaluate(() => (window.dataLayer || []).map((a) => Array.prototype.slice.call(a))
+  .filter((a) => a[0] === "event").map((a) => ({ name: a[1], p: a[2] || {} }))).catch(() => []);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function run() {
   const exe = process.env.MUZIKA_BROWSER;
   let browser;
@@ -310,6 +315,104 @@ async function run() {
       await Promise.all(more.map((p, i) => (i === 0 ? p.reload({ waitUntil: "load" }) : p.goto(base + "/", { waitUntil: "load" }))));
       const ok = await Promise.all(more.map((p) => waitBoot(p, 10000)));
       check(ok.every(Boolean), "S17 three windows on " + CUR + " with a damaged cache all boot (" + ok.join(",") + ")");
+      await ctx.close();
+    }
+    // S18 telemetry: a repaired launch is reported once on the next good start, with the worker version
+    {
+      const ctx = await newContext(browser); const page = await ctx.newPage();
+      await controlled(page, base); await waitBoot(page); await pause(2500);
+      await drop(page, ["/app.js"]);
+      await page.reload({ waitUntil: "load" }); await waitBoot(page); await pause(2500);
+      let ev = await gaEvents(page);
+      const rep = ev.filter((e) => e.name === "sw_repair");
+      check(rep.length === 1 && rep[0].p.result === "ok" && rep[0].p.trigger === "navigation" && rep[0].p.missing === 1 && rep[0].p.count === 1,
+        "S18 sw_repair ok/navigation/missing 1 reported: " + JSON.stringify(rep.map((e) => e.p)));
+      const st = ev.filter((e) => e.name === "sw_status")[0];
+      check(!!st && st.p.sw === CUR.replace("muzika-app-", "") && st.p.controlled === true, "S18 sw_status carries the worker version: " + JSON.stringify(st && st.p));
+      const leak = JSON.stringify(ev.filter((e) => /^sw_|^boot_/.test(e.name)));
+      check(!/http|127\.0\.0\.1|\.js|muzika-app-/.test(leak), "S18 telemetry carries no URL, file name or cache name");
+      await page.reload({ waitUntil: "load" }); await waitBoot(page); await pause(2500);
+      ev = await gaEvents(page);
+      check(ev.filter((e) => e.name === "sw_repair").length === 0, "S18 acknowledged records are not sent twice");
+      await ctx.close();
+    }
+    // S19 telemetry: an offline page and the failed repair behind it are reported after reconnecting
+    {
+      const ctx = await newContext(browser); const page = await ctx.newPage();
+      await controlled(page, base); await waitBoot(page); await pause(2500);
+      await drop(page, ["/app.js"]); await ctx.setOffline(true);
+      await page.reload({ waitUntil: "load" }).catch(() => {});
+      await ctx.setOffline(false); await pause(500);
+      await page.goto(base + "/", { waitUntil: "load" }); await waitBoot(page, 15000); await pause(2500);
+      const ev = await gaEvents(page);
+      const off = ev.filter((e) => e.name === "sw_offline_page");
+      const rep = ev.filter((e) => e.name === "sw_repair").map((e) => e.p.result).sort();
+      check(off.length === 1 && off[0].p.count >= 1, "S19 sw_offline_page reported after reconnect: " + JSON.stringify(off.map((e) => e.p)));
+      check(rep.indexOf("ok") >= 0 && rep.some((r) => r === "offline" || r === "failed"), "S19 failed (offline) repair and later ok repair both reported: " + JSON.stringify(rep));
+      await ctx.close();
+    }
+    // S20 boot watchdog, live: scripts load but app.js is broken (no worker can install): boot_stalled sent live, not twice
+    {
+      const ctx = await newContext(browser); const page = await ctx.newPage();
+      srv.fail.add("/app.js");
+      await page.goto(base + "/", { waitUntil: "load" }).catch(() => {});
+      await pause(16500);
+      const ev = await gaEvents(page);
+      const mark = await page.evaluate(() => localStorage.getItem("muzika-boot-stalled"));
+      check(ev.some((e) => e.name === "boot_stalled" && e.p.delivery === "live") && mark === "live", "S20 stalled boot reported live after 15 s (marker " + mark + ")");
+      srv.fail.clear();
+      await page.reload({ waitUntil: "load" }); await waitBoot(page, 15000); await pause(2500);
+      const ev2 = await gaEvents(page);
+      const mark2 = await page.evaluate(() => localStorage.getItem("muzika-boot-stalled"));
+      check(!ev2.some((e) => e.name === "boot_stalled") && mark2 === null, "S20 next good start does not resend a live report and clears the marker");
+      await ctx.close();
+    }
+    // S21 boot watchdog, deferred: analytics itself is missing, so the next good start reports it
+    {
+      const ctx = await newContext(browser); const page = await ctx.newPage();
+      srv.fail.add("/app.js"); srv.fail.add("/analytics.js");
+      await page.goto(base + "/", { waitUntil: "load" }).catch(() => {});
+      await pause(16500);
+      const mark = await page.evaluate(() => localStorage.getItem("muzika-boot-stalled"));
+      check(mark === "1", "S21 stalled boot without analytics leaves the marker (" + mark + ")");
+      srv.fail.clear();
+      await page.reload({ waitUntil: "load" }); await waitBoot(page, 15000); await pause(2500);
+      const ev = await gaEvents(page);
+      check(ev.filter((e) => e.name === "boot_stalled" && e.p.delivery === "deferred").length === 1, "S21 next good start reports boot_stalled deferred once");
+      await ctx.close();
+    }
+    // S23 two windows draining at the same time: one repair is counted exactly once in total
+    {
+      const ctx = await newContext(browser); const a = await ctx.newPage();
+      await controlled(a, base); await waitBoot(a); await pause(2500);
+      const b2 = await ctx.newPage(); await b2.goto(base + "/", { waitUntil: "load" }); await waitBoot(b2); await pause(2500);
+      await drop(a, ["/app.js"]);
+      await Promise.all([a.reload({ waitUntil: "load" }), b2.reload({ waitUntil: "load" })]);
+      await Promise.all([waitBoot(a), waitBoot(b2)]); await pause(3000);
+      const total = (await gaEvents(a)).concat(await gaEvents(b2)).filter((e) => e.name === "sw_repair").reduce((n, e) => n + (e.p.count || 0), 0);
+      check(total === 1, "S23 concurrent drains count the repair once in total (" + total + ")");
+      await ctx.close();
+    }
+    // S24 no provider (gtag missing): nothing is acknowledged, the record stays and is sent by a later page
+    {
+      const ctx = await newContext(browser); const a = await ctx.newPage();
+      await controlled(a, base); await waitBoot(a); await pause(2500);
+      await drop(a, ["/app.js"]);
+      const noGa = await ctx.newPage();
+      await noGa.addInitScript(() => { Object.defineProperty(window, "gtag", { get() { return undefined; }, set() {}, configurable: false }); });
+      await noGa.goto(base + "/", { waitUntil: "load" }); await waitBoot(noGa); await pause(3000);
+      await noGa.close();
+      await a.reload({ waitUntil: "load" }); await waitBoot(a); await pause(3000);
+      const rep = (await gaEvents(a)).filter((e) => e.name === "sw_repair");
+      check(rep.length === 1 && rep[0].p.count === 1 && rep[0].p.result === "ok", "S24 record kept while GA4 was missing, sent by the next page: " + JSON.stringify(rep.map((e) => e.p)));
+      await ctx.close();
+    }
+    // S22 a normal start reports no stalled boot and no worker failure
+    {
+      const ctx = await newContext(browser); const page = await ctx.newPage();
+      await controlled(page, base); await waitBoot(page); await pause(16500);
+      const ev = await gaEvents(page);
+      check(!ev.some((e) => e.name === "boot_stalled" || e.name === "sw_offline_page" || (e.name === "sw_repair" && e.p.result !== "ok")), "S22 normal start: no boot_stalled / offline / failed repair events");
       await ctx.close();
     }
     // S11 no repeated blank screen: five damage/relaunch cycles in a row

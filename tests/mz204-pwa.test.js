@@ -206,8 +206,12 @@ test("27 cache growth is bounded: only /songs/<2 letters>.js can be added at run
   for (let i = 0; i < 40; i++) await w.fetch("/songs/" + langs[i % 14] + ".js");
   assert.ok(w.stores.get(CUR).size <= SHELL.length + 14);
 });
-test("28 the service worker never touches localStorage / indexedDB / score / language / recent state", () => {
-  assert.ok(!/localStorage|indexedDB|muzika-score|muzika-lang|muzika-recent/.test(SW_SRC));
+test("28 the service worker never touches localStorage / player state; IndexedDB only for its own telemetry DB", () => {
+  assert.ok(!/localStorage|muzika-score|muzika-lang|muzika-recent/.test(SW_SRC));
+  // SPEC-sw-health-telemetry: the only IndexedDB use is indexedDB.open(TELE_DB) on "muzika-sw-telemetry".
+  const opens = SW_SRC.match(/indexedDB\.[a-zA-Z]+\(/g) || [];
+  assert.deepStrictEqual(opens, ["indexedDB.open("]);
+  assert.ok(/indexedDB\.open\(TELE_DB, 1\)/.test(SW_SRC) && /const TELE_DB = "muzika-sw-telemetry";/.test(SW_SRC));
 });
 test("29 shell is coherent: every script/style in index.html is precached and exists", () => {
   const html = read("index.html");
