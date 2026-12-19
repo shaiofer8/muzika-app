@@ -22,7 +22,7 @@
     document.head.appendChild(gtagScript);
   }
 
-  var TAXONOMY_VERSION = 2; // v2 (SPEC-funnel-attribution): + match_started
+  var TAXONOMY_VERSION = 2; // v2 (SPEC-funnel-attribution): + match_started. SPEC-sw-health-telemetry events are additive (no rename), so v2 stays
   var SESSION_TIMEOUT_MS = 30 * 60 * 1000; // hidden longer than this => next visible starts a NEW session
   var DEDUPE_MS = 800;                       // duplicate-click guard per (event, source/method)
   var FUNNEL_KEY = "muzika-funnel-v1";
@@ -73,7 +73,13 @@
     rounds_milestone: { distinct_rounds: "n" },
     match_completed: { teams: "n", trigger: ["target", "timer", "host", "tournament"] },
     // SPEC-funnel-attribution CAP-3/4: once per match (start, reset, rematch). No names, songs or seed.
-    match_started: { teams: "n", mode: ["classic", "artist", "year", "decade", "timed", "tournament"] }
+    match_started: { teams: "n", mode: ["classic", "artist", "year", "decade", "timed", "tournament"] },
+    // SPEC-sw-health-telemetry: service-worker outcomes (aggregated per day on the device) and boot watchdog
+    sw_repair: { sw: "s", result: ["ok", "failed", "timeout", "generation", "offline"], trigger: ["navigation", "asset", "background"], missing: "n", count: "n" },
+    sw_offline_page: { sw: "s", count: "n" },
+    sw_retire_generation: { sw: "s", count: "n" },
+    sw_status: { sw: "s", controlled: "b" },
+    boot_stalled: { sw: "s", delivery: ["live", "deferred"] }
   };
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };
@@ -146,6 +152,28 @@
       if (typeof window.gtag === "function") window.gtag("event", name, clean);
     } catch (e) { /* a broken provider must never break the game */ }
     return true;
+  }
+
+  // Delivery confirmation for events whose only copy is deleted on success (worker telemetry, stalled-boot marker).
+  // Resolves true only when gtag.js itself calls event_callback, i.e. after it dispatched the hit to GA4, within
+  // CONFIRM_MS. Pushing into the local dataLayer is not enough: with gtag.js blocked or not loaded the callback
+  // never runs. gtag.js also calls the callback when its own event_timeout expires without sending; that timeout is
+  // set past CONFIRM_MS, so such a late call can never count as delivered.
+  var CONFIRM_MS = 8000;
+  function handoff(name, params) {
+    return new Promise(function (resolve) {
+      if (typeof window.gtag !== "function") { resolve(false); return; }
+      var clean = sanitize(name, params);
+      if (clean === null) { resolve(false); return; }
+      clean.session_id = sessionId;
+      clean.tv = TAXONOMY_VERSION;
+      var done = false, timer = null;
+      function finish(v) { if (done) return; done = true; if (timer !== null) clearTimeout(timer); resolve(v); }
+      timer = setTimeout(function () { finish(false); }, CONFIRM_MS);
+      clean.event_timeout = CONFIRM_MS + 4000;
+      clean.event_callback = function () { finish(true); };
+      try { window.gtag("event", name, clean); } catch (e) { finish(false); }
+    });
   }
 
   function track(name, params) {
@@ -257,6 +285,64 @@
 
   startSession();
 
+  // SPEC-sw-health-telemetry CAP-2/CAP-3: on a good start, report a previous stalled boot and drain the
+  // worker's outcome counters. Records are acknowledged only after they were handed to the provider.
+  var STALL_KEY = "muzika-boot-stalled";
+  var SW_EVENT = { repair: "sw_repair", offline_page: "sw_offline_page", retire: "sw_retire_generation" };
+  function askWorker(worker, msg, ms) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(v) { if (!done) { done = true; resolve(v); } }
+      try {
+        var ch = new MessageChannel();
+        ch.port1.onmessage = function (e) { finish(e.data || null); };
+        worker.postMessage(msg, [ch.port2]);
+        setTimeout(function () { finish(null); }, ms);
+      } catch (e) { finish(null); }
+    });
+  }
+  // Marker written by the index.html watchdog: "<state>|<sw>", state "1" (not yet confirmed) or "live" (confirmed).
+  function parseMark(mark) {
+    var parts = String(mark).split("|");
+    return { state: parts[0], sw: parts[1] || "none" };
+  }
+  function reportHealth() {
+    if (typeof window.MuzikaApp !== "object" || typeof window.MuzikaScore !== "object") return Promise.resolve(false);
+    var stalled = Promise.resolve();
+    try {
+      var mark = window.localStorage.getItem(STALL_KEY);
+      if (mark) {
+        var m = parseMark(mark);
+        if (m.state === "live") window.localStorage.removeItem(STALL_KEY);
+        else stalled = handoff("boot_stalled", { sw: m.sw, delivery: "deferred" }).then(function (ok) {
+          try { if (ok && window.localStorage.getItem(STALL_KEY) === mark) window.localStorage.removeItem(STALL_KEY); } catch (e) { /* kept */ }
+        });
+      }
+    } catch (e) { /* storage unavailable */ }
+    var sw = window.navigator && window.navigator.serviceWorker;
+    var worker = sw && sw.controller;
+    if (!worker || typeof MessageChannel !== "function") { send("sw_status", { controlled: false }); return stalled.then(function () { return true; }); }
+    var drained = askWorker(worker, { type: "mz-telemetry-take" }, 3000).then(function (reply) {
+      send("sw_status", { sw: reply && reply.sw, controlled: true });
+      var records = (reply && Array.isArray(reply.records)) ? reply.records : [];
+      var token = reply && typeof reply.token === "string" ? reply.token : null;
+      if (!token) return true;
+      var jobs = records.map(function (r) {
+        if (!r || !has(SW_EVENT, r.type)) return Promise.resolve(null);
+        // The version of the worker that recorded the outcome, not the one draining it.
+        var params = { sw: r.sw || "unknown", count: r.count };
+        if (r.type === "repair") { params.result = r.result; params.trigger = r.trigger; params.missing = r.missing; }
+        return handoff(SW_EVENT[r.type], params).then(function (ok) { return ok ? r.key : null; });
+      });
+      return Promise.all(jobs).then(function (keys) {
+        var sent = keys.filter(function (k) { return k !== null; });
+        return askWorker(worker, { type: "mz-telemetry-ack", token: token, sent: sent }, 3000);
+      }).then(function () { return true; });
+    });
+    return Promise.all([stalled, drained]).then(function () { return true; });
+  }
+  if (window.addEventListener) window.addEventListener("load", function () { setTimeout(reportHealth, 1000); });
+
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") finishSession();
     else if (document.visibilityState === "visible") resumeSession();
@@ -273,6 +359,8 @@
     answerDisplayed: answerDisplayed,
     taxonomyVersion: TAXONOMY_VERSION,
     eventNames: function () { return Object.keys(EVENTS); },
+    reportHealth: reportHealth,
+    handoff: handoff,
     sanitize: sanitize
   };
 })();
