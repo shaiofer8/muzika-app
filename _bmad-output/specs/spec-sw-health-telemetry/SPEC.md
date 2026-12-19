@@ -36,17 +36,23 @@ still get a screen that never boots.
   - **success:** broken `app.js` gives a live report and no resend; broken `app.js` + `analytics.js` gives exactly one
     deferred report on the next good start; a normal start gives neither.
 
-- **CAP-3: Deliver on the next good start.** When the app boots, `analytics.js` asks the controlling worker for its
-  queued records (`postMessage`), sends each as a GA4 event, and the worker deletes only what was acknowledged.
-  - **success:** records survive the worker being stopped and restarted; nothing is sent twice; nothing is lost when
-    the page closes mid-delivery.
+- **CAP-3: Deliver on the next good start, acknowledge only confirmed delivery.** When the app boots, `analytics.js`
+  claims the worker's queued records (`postMessage`, atomic per page), sends each as a GA4 event and acknowledges only
+  the events GA4 confirmed: gtag.js called `event_callback` after dispatching the hit, within 8 s. Reaching the local
+  `dataLayer` is not delivery. gtag.js's own `event_timeout` (12 s) fallback call comes after that deadline and never
+  counts. Unconfirmed records go back to the queue; a batch whose page closed mid-delivery returns after 60 s.
+  The same rule applies to the stalled-boot marker.
+  - **success:** with gtag.js blocked or every hit failing, records stay on the device and are delivered once GA4
+    works; nothing is sent twice after confirmation; two windows count a record once.
 
 - **CAP-4: Allowlisted, anonymous events.** New allowlist entries in `analytics.js`, same sanitizer as today:
-  - `sw_repair` { result: ok|failed|timeout|generation|offline, trigger: navigation|asset|background, missing: n, count: n }
-  - `sw_offline_page` { count: n }
-  - `sw_retire_generation` { count: n }
+  Every worker event and `boot_stalled` carry `sw`: the version of the worker that recorded it (the boot watchdog asks
+  the controlling worker; `none` when no worker controls the page), kept even when a newer worker delivers it.
+  - `sw_repair` { sw, result: ok|failed|timeout|generation|offline, trigger: navigation|asset|background, missing: n, count: n }
+  - `sw_offline_page` { sw, count: n }
+  - `sw_retire_generation` { sw, count: n }
   - `sw_status` { sw: short token such as `v50`, controlled: b }, once per good start, so funnels can be split by version
-  - `boot_stalled` { delivery: live|deferred }
+  - `boot_stalled` { sw, delivery: live|deferred }
   - Taxonomy version stays 2: the events are additive and no existing event changes.
   - **success:** no names, URLs, file names, cache names, device ids or song data in any of them.
 

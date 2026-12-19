@@ -11,17 +11,33 @@
   </script>
   <script>
     // SPEC-sw-health-telemetry CAP-2: boot watchdog. No dependency on any shell file, so it runs even when
-    // every script fails. 15 s without the app booted: report now if possible, and leave a marker that the
-    // next good start reports (analytics.js) when it could not be sent live.
+    // every script fails. 15 s without the app booted: leave a marker "<state>|<worker version>" that the next good
+    // start reports, and try to report now; only a delivery confirmed by GA4 marks it "live" (not to be resent).
     (function () {
+      var KEY = "muzika-boot-stalled";
       function booted() { return typeof window.MuzikaApp === "object" && typeof window.MuzikaScore === "object"; }
+      function workerVersion(cb) {
+        var c = navigator.serviceWorker && navigator.serviceWorker.controller, done = false;
+        function fin(v) { if (!done) { done = true; cb(v); } }
+        if (!c || typeof MessageChannel !== "function") { fin("none"); return; }
+        try {
+          var ch = new MessageChannel();
+          ch.port1.onmessage = function (e) { fin(e.data && typeof e.data.sw === "string" ? e.data.sw : "unknown"); };
+          c.postMessage({ type: "mz-version" }, [ch.port2]);
+          setTimeout(function () { fin("unknown"); }, 2000);
+        } catch (e) { fin("unknown"); }
+      }
       setTimeout(function () {
         if (booted()) return;
-        var mark = "1";
-        try {
-          if (navigator.onLine !== false && window.MuzikaAnalytics && window.MuzikaAnalytics.handoff && window.MuzikaAnalytics.handoff("boot_stalled", { delivery: "live" })) mark = "live";
-        } catch (e) { /* reported on the next start instead */ }
-        try { window.localStorage.setItem("muzika-boot-stalled", mark); } catch (e) { /* storage unavailable */ }
+        workerVersion(function (sw) {
+          var mark = "1|" + sw;
+          try { window.localStorage.setItem(KEY, mark); } catch (e) { return; }
+          var A = window.MuzikaAnalytics;
+          if (navigator.onLine === false || !A || typeof A.handoff !== "function") return;
+          A.handoff("boot_stalled", { sw: sw, delivery: "live" }).then(function (ok) {
+            try { if (ok && window.localStorage.getItem(KEY) === mark) window.localStorage.setItem(KEY, "live|" + sw); } catch (e) { /* kept */ }
+          });
+        });
       }, 15000);
     })();
   </script>

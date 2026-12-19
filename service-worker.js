@@ -160,14 +160,14 @@ const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result
 function note(type, fields, event) {
   const f = fields || {};
   const day = new Date().toISOString().slice(0, 10);
-  const key = [type, f.result || "", f.trigger || "", day].join("|");
+  const key = [SW_TOKEN, type, f.result || "", f.trigger || "", day].join("|"); // records of each worker version stay apart
   const work = teleDb().then((db) => teleTx(db, "readwrite", async (store) => {
     const prev = await reqP(store.get(key));
     if (!prev) {
       const count = await reqP(store.count());
       if (count >= TELE_MAX) return; // bounded: a broken device cannot grow the store
     }
-    const rec = prev || { key, type, result: f.result || null, trigger: f.trigger || null, missing: 0, count: 0 };
+    const rec = prev || { key, sw: SW_TOKEN, type, result: f.result || null, trigger: f.trigger || null, missing: 0, count: 0 };
     rec.count += 1;
     if (typeof f.missing === "number") rec.missing = Math.max(rec.missing, f.missing);
     store.put(rec);
@@ -216,7 +216,9 @@ function teleAck(token, sentKeys) {
 self.addEventListener("message", (event) => {
   const data = event.data || {};
   const port = event.ports && event.ports[0];
-  if (data.type === "mz-telemetry-take" && port) {
+  if (data.type === "mz-version" && port) {
+    port.postMessage({ sw: SW_TOKEN }); // lets the boot watchdog stamp a stalled boot with this worker's version
+  } else if (data.type === "mz-telemetry-take" && port) {
     const work = teleTake().then((claim) => port.postMessage({ sw: SW_TOKEN, token: claim.token, records: claim.records }));
     if (typeof event.waitUntil === "function") event.waitUntil(work);
   } else if (data.type === "mz-telemetry-ack") {
