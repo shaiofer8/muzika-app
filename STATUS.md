@@ -6,6 +6,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 2026-12-18 (Claude Code)
 
 ## Active tasks
+- Issue #32 (why users uninstall): spec expanded at `_bmad-output/specs/spec-retention/SPEC.md` on branch `claude/tender-bohr-3yt8zb` (2026-12-24). Spec only, no code change. Waiting on Shai: is version 14 live, an Android device for the first-minute check, and the Play Console export.
 - Android blank-screen fix (PR #28, branch `claude/mz-cache-recovery-v48`, service worker `muzika-app-v49`): hardened after an independent review and real-browser tests. Ready for merge; waits for the owner's explicit approval of the exact head SHA. PR #27 is superseded and must not be merged. Spec: `_bmad-output/specs/spec-offline-shell-recovery`.
 - Rollback: `git revert -m 1 <merge-sha>` on `main` restores `muzika-app-v46`.
 - Measurement gap: GA4 (`analytics.js`) has no service-worker events, so blank-screen, cache-failure and recovery counts are not measurable today. Uninstall baseline (Play, 7-13 Dec 2026): 30 installs, 20 uninstalls, 60 active devices; previous week 29 installs, 24 uninstalls.
