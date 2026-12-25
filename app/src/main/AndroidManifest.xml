@@ -28,12 +28,32 @@
         <activity android:name="MainActivity"
             android:label="@string/launcherName"
             android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTask"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- SPEC-growth-sharing CAP-3: challenge links open the app. Verified through
+                 https://muzika.sofrimyamim.com/.well-known/assetlinks.json (needs the Play App Signing fingerprint). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="muzika.sofrimyamim.com" android:path="/" />
+            </intent-filter>
         </activity>
+
+        <!-- SPEC-growth-sharing CAP-1: hands the result card image to the app picked in the share sheet. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
 
     </application>
 

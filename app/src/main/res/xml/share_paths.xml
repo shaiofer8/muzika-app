@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC-growth-sharing CAP-1: only the share-card folder in the app cache is exposed, read-only, to the app
+     the person picks in the share sheet. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>
