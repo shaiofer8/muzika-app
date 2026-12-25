@@ -32,6 +32,8 @@
     newBtn: document.getElementById("newBtn"),
     status: document.getElementById("playStatus"),
     retryBtn: document.getElementById("retryBtn"),
+    pauseBtn: document.getElementById("pauseBtn"),
+    pauseIcon: document.getElementById("pauseIcon"),
     roundBadge: document.getElementById("roundBadge"),
     roleTip: document.getElementById("roleTip"),
     roleTipClose: document.getElementById("roleTipClose")
@@ -76,7 +78,42 @@
       var showRetry = state === "retry" || state === "offline" || state === "unavailable";
       els.retryBtn.hidden = !showRetry || !current;
     }
+    paused = false;
+    refreshPauseButton();
   }
+
+  // spec-player-controls CAP-1: play/pause from the game itself, so nobody has to tap the YouTube player.
+  var paused = false;
+  var PAUSE_LABELS = { // [pause, play]; languages not listed use English
+    he: ["השהיה", "ניגון"], en: ["Pause", "Play"], es: ["Pausar", "Reproducir"], ru: ["Пауза", "Воспроизвести"],
+    fr: ["Pause", "Lecture"], pt: ["Pausar", "Reproduzir"], de: ["Pause", "Abspielen"], it: ["Pausa", "Riproduci"],
+    tr: ["Duraklat", "Oynat"], zh: ["暂停", "播放"], hi: ["रोकें", "चलाएं"], ja: ["一時停止", "再生"],
+    ko: ["일시정지", "재생"], vi: ["Tạm dừng", "Phát"]
+  };
+  function refreshPauseButton() {
+    if (!els.pauseBtn) return;
+    var canPause = playState === "playing" && !paused;
+    var lang = (document.documentElement && document.documentElement.lang) || "en";
+    els.pauseBtn.disabled = !(playState === "playing" || playState === "retry") || !activeRound;
+    if (els.pauseIcon) els.pauseIcon.textContent = canPause || els.pauseBtn.disabled ? "⏸" : "▶";
+    els.pauseBtn.setAttribute("aria-label", (PAUSE_LABELS[lang] || PAUSE_LABELS.en)[canPause || els.pauseBtn.disabled ? 0 : 1]);
+  }
+  if (els.pauseBtn) {
+    els.pauseBtn.addEventListener("click", function () {
+      if (!provider || !activeRound) return;
+      if (playState === "playing" && !paused) provider.pause();
+      else provider.resume();
+    });
+  }
+  function onPauseChange(value) {
+    return function (evt) {
+      if (!isActive(evt) || playState !== "playing") return;
+      paused = value;
+      refreshPauseButton();
+    };
+  }
+  window.addEventListener("muzika:paused", onPauseChange(true));
+  window.addEventListener("muzika:resumed", onPauseChange(false));
 
   if (provider && els.frame) provider.mount(els.frame);
 
@@ -583,6 +620,23 @@
     return true;
   }
 
+  // SPEC-growth-markets CAP-10: songs of the day (explicit tap). Same RNG path as a challenge, seed from date + language.
+  function startDailyHere() {
+    var ch = window.MuzikaChallenge;
+    if (!ch || !ch.startDaily || !songsLoaded) return false;
+    ch.startDaily({ pool: challengePool().length });
+    track("daily_started");
+    if (engine) engine.reset();
+    ch.rewind();
+    pendingNext = null;
+    current = null;
+    if (awaitingStart) return true; // first visit: the how-to's play button starts the sequence
+    pickAndPlay();
+    return true;
+  }
+  var dailyBtn = document.getElementById("dailyBtn");
+  if (dailyBtn) dailyBtn.addEventListener("click", startDailyHere);
+
   function exitChallenge() {
     var ch = window.MuzikaChallenge;
     if (!ch || !ch.isChallenge) return;
@@ -648,6 +702,9 @@
       return { pool: challengePool().length, decade: decadeStart, newMode: newMode };
     },
     startChallenge: startChallengeHere,
+    startDaily: startDailyHere,
+    // Songs played in this game (SPEC-growth-sharing decision 1: the card says how many songs were played).
+    getRound: function () { return round; },
     exitChallenge: exitChallenge
   };
 })();

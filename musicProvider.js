@@ -39,6 +39,7 @@
   function embedSrc(song) {
     var id = trackId(song);
     if (id) {
+      // playsinline=1: on iPhone the video plays inside the page, not in the full-screen player.
       // enablejsapi=1 מאפשר תקשורת postMessage עם YouTube IFrame API —
       // בלי לטעון את סקריפט ה-API המלא. נדרש כדי לקבל onError / onStateChange.
       return "https://www.youtube.com/embed/" + encodeURIComponent(id) +
@@ -83,6 +84,7 @@
     var frameEl = null;
     var mounted = false;   // true בין play() ל-stop()
     var bufferingNow = false; // MZ-225: mid-song stall after playback started
+    var pausedNow = false;  // paused or ended after playback started
     var isPlaying = false; // true כשקיבלנו onStateChange:1 (ניגון התחיל)
     var fallbackTimer = null;
     var currentSong = null;
@@ -106,6 +108,28 @@
         /^https:\/\/(www\.|m\.)?youtube(-nocookie)?\.com$/.test(origin);
     }
 
+    // One event per real change: 1 = playing, 2 = paused, 3 = buffering, 0 = ended.
+    function handleState(state) {
+      if (state === 1) {
+        clearFallbackTimer();
+        var first = !isPlaying;
+        var wasHeld = bufferingNow || pausedNow;
+        isPlaying = true;
+        bufferingNow = false;
+        pausedNow = false;
+        if (first) emit("muzika:playing");
+        else if (wasHeld) emit("muzika:resumed");
+      } else if (state === 3 && isPlaying && !bufferingNow && !pausedNow) {
+        // MZ-225: timed modes only count playing time.
+        bufferingNow = true;
+        emit("muzika:buffering");
+      } else if ((state === 2 || state === 0) && isPlaying && !pausedNow) {
+        pausedNow = true;
+        bufferingNow = false;
+        emit("muzika:paused", { ended: state === 0 });
+      }
+    }
+
     // מאזין גלובלי יחיד לאירועי YouTube IFrame API.
     var listenerAdded = false;
     function ensureListener() {
@@ -121,20 +145,12 @@
         try { data = JSON.parse(evt.data); } catch (e) { return; }
         if (!data) return;
 
-        if (data.event === "onStateChange") {
-          if (data.info === 1 && !isPlaying) {
-            isPlaying = true;
-            bufferingNow = false;
-            clearFallbackTimer();
-            emit("muzika:playing");
-          } else if (data.info === 1 && bufferingNow) {
-            // MZ-225: playback resumed after a stall - timed modes only count playing time.
-            bufferingNow = false;
-            emit("muzika:resumed");
-          } else if (data.info === 3 && isPlaying && !bufferingNow) {
-            bufferingNow = true;
-            emit("muzika:buffering");
-          }
+        // YouTube reports the state in infoDelivery/initialDelivery; onStateChange does not always arrive.
+        var state = null;
+        if (data.event === "onStateChange") state = data.info;
+        else if ((data.event === "infoDelivery" || data.event === "initialDelivery") && data.info) state = data.info.playerState;
+        if (typeof state === "number") {
+          handleState(state);
         } else if (data.event === "onError") {
           // 100 = סרטון לא קיים/הוסר, 101/150 = הטמעה חסומה ע"י הבעלים
           if (data.info === 100 || data.info === 101 || data.info === 150) {
@@ -164,6 +180,7 @@
         var myRound = round;
         isPlaying = false;
         bufferingNow = false;
+        pausedNow = false;
         frameLoaded = false;
         currentSong = song;
         container.innerHTML = ""; // iframe אחד לכל היותר: הקודם מוסר לפני יצירת החדש

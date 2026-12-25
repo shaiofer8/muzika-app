@@ -1958,3 +1958,122 @@ body {
 .history-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
 .history-list .link-btn, #historyClear { min-block-size: 44px; min-inline-size: 44px; }
 #historyClear[hidden] { display: none; }
+
+/* ===== spec-player-controls: own play/pause button, and a player tall enough for YouTube's own controls ===== */
+.play-row {
+  display: flex;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.play-row .shuffle-btn {
+  flex: 1 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.pause-btn {
+  flex: 0 0 64px;
+  min-block-size: 52px;
+  border: 1px solid var(--accent-a);
+  border-radius: 18px;
+  background: var(--accent-wash);
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.pause-btn:disabled {
+  opacity: 0.45;
+}
+
+.sleeve {
+  position: relative;
+}
+
+.sleeve > .round-badge {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 12px;
+  margin: 0;
+}
+
+.reveal-state {
+  flex-flow: row wrap;
+  justify-content: center;
+}
+
+.reveal-state .title {
+  flex: 1 0 100%;
+}
+
+.reveal-state .artist {
+  min-inline-size: 0;
+}
+
+@media (max-height: 960px) {
+  .visualizer,
+  .hint {
+    display: none;
+  }
+
+  .now-row {
+    padding-block-start: 26px;
+  }
+
+  .secondary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .secondary-actions .share-btn,
+  .secondary-actions .yt-link {
+    min-inline-size: 0;
+    padding-inline: 6px;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
+
+@media (min-height: 740px) {
+  .video-frame,
+  .sleeve .video-frame,
+  .screen-short .sleeve .video-frame,
+  .screen-regular .sleeve .video-frame {
+    min-block-size: 164px;
+  }
+}
+
+@media (min-height: 780px) {
+  .video-frame,
+  .sleeve .video-frame,
+  .screen-short .sleeve .video-frame,
+  .screen-regular .sleeve .video-frame {
+    min-block-size: 200px;
+  }
+}
+
+/* ===== fix/ios-player: YouTube needs at least 200 px for its own controls.
+   Below that, a tap lands on its title or logo and opens the YouTube app (seen on iPhone, Dec 25). ===== */
+.video-frame,
+.sleeve .video-frame,
+.screen-short .sleeve .video-frame,
+.screen-regular .sleeve .video-frame {
+  min-block-size: 200px;
+}
+
+/* SPEC-growth-sharing CAP-2 / SPEC-growth-markets: finale share panel, play-in-app link, country picker */
+.mz-share-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-block: 12px; }
+.mz-card-preview { inline-size: min(100%, 280px); aspect-ratio: 1080 / 1350; border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.mz-share-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.mz-share-tools .mzf-btn { min-block-size: 44px; }
+.mz-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.mz-qr canvas { inline-size: 160px; block-size: 160px; image-rendering: pixelated; border-radius: 8px; background: #fff; }
+.mz-qr figcaption { font-size: 0.95rem; text-align: center; }
+.mz-names-toggle { display: flex; align-items: center; gap: 8px; min-block-size: 44px; cursor: pointer; }
+.mz-names-toggle input { inline-size: 22px; block-size: 22px; }
+.play-in-app { display: block; inline-size: fit-content; margin: 6px auto; padding: 10px 18px; min-block-size: 44px; box-sizing: border-box; border-radius: 999px; background: #ffd24a; color: #1b0f3d; font-weight: 700; text-decoration: none; }
+.play-in-app[hidden] { display: none; }
+.market-row { display: flex; align-items: center; gap: 10px; margin-block-start: 14px; }
+.market-row[hidden] { display: none; }
+.mzf-root > .mz-card-preview { display: block; margin: 12px auto; }

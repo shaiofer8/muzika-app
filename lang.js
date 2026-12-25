@@ -175,6 +175,8 @@
     applyDirLang(code);
     applyTranslations();
     updateLangButton(code);
+    if (window.MuzikaMarket) { try { window.MuzikaMarket.refresh(); } catch (e) { /* market is optional */ } }
+    buildMarketSelect();
 
     loadSongs(code, function (songs) {
       if (requestId !== langRequest) return;
@@ -218,6 +220,42 @@
       })(list[i]);
     }
   }
+
+  // SPEC-growth-markets CAP-7 (REQ-20): the player can pick the country for the chosen language. "Automatic"
+  // follows the device; a pick is remembered and never deletes anything.
+  function countryName(cc) {
+    try {
+      if (typeof Intl === "object" && Intl.DisplayNames) return new Intl.DisplayNames([current], { type: "region" }).of(cc) || cc;
+    } catch (e) { /* older browsers */ }
+    return cc;
+  }
+  function buildMarketSelect() {
+    var row = document.getElementById("marketRow");
+    var sel = document.getElementById("marketSelect");
+    var M = window.MuzikaMarket;
+    if (!row || !sel || !M) return;
+    var list = M.forLang(current);
+    sel.textContent = "";
+    if (list.length < 2) { row.hidden = true; return; } // one market for this language: nothing to choose
+    var saved = null;
+    try { saved = localStorage.getItem(M.STORAGE_KEY); } catch (e) { saved = null; }
+    var auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = t("marketAuto");
+    sel.appendChild(auto);
+    list.forEach(function (m) {
+      var o = document.createElement("option");
+      o.value = m.id;
+      o.textContent = countryName(m.country);
+      sel.appendChild(o);
+    });
+    sel.value = saved && M.isKnown(saved) && saved.indexOf(current + "-") === 0 ? saved : "";
+    row.hidden = false;
+  }
+  (function () {
+    var sel = document.getElementById("marketSelect");
+    if (sel) sel.addEventListener("change", function () { if (window.MuzikaMarket) window.MuzikaMarket.set(sel.value); });
+  })();
 
   var langOverlay = document.getElementById("langOverlay");
   var langOpenBtn = document.getElementById("langOpenBtn");

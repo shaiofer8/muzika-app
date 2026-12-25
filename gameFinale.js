@@ -8,7 +8,7 @@
 //   F.render(container, summary, opts) -> controller {model, el, destroy()}
 //        opts: lang, preview(bool: mock data, never recorded), celebration:{enabled,style,count},
 //              reducedMotion(bool override), achievements(tracker result), includeNamesInShare(bool, default false),
-//              onReplay(intent), onShare(intent {text}), document
+//              onReplay(intent), onShare(intent {text}), document, shareFirst(bool), shareLabel(string)
 //        Callbacks are INTENTS only. This module never sends, navigates, fetches or tracks anything.
 //   F.createTracker({storage,clock}) -> opt-in local streak/achievements (key muzika-finale-v1);
 //        tracker.setOptIn(bool), tracker.record(summary) (idempotent by summary.id), tracker.status(), tracker.clear()
@@ -175,18 +175,21 @@
       box.appendChild(ul); root.appendChild(box);
     }
     var actions = el(doc, "div", "mzf-actions");
-    var replay = el(doc, "button", "mzf-btn mzf-btn-primary", L.replay); replay.type = "button";
-    var share = el(doc, "button", "mzf-btn", L.share); share.type = "button";
+    // opts.shareFirst (SPEC-growth-sharing CAP-2): sharing is the main action at the end, replay comes second.
+    var shareFirst = opts.shareFirst === true;
+    var replay = el(doc, "button", shareFirst ? "mzf-btn" : "mzf-btn mzf-btn-primary", L.replay); replay.type = "button";
+    var share = el(doc, "button", shareFirst ? "mzf-btn mzf-btn-primary" : "mzf-btn", typeof opts.shareLabel === "string" && opts.shareLabel ? opts.shareLabel : L.share); share.type = "button";
     var replayed = false;
     replay.addEventListener("click", function () { if (replayed) return; replayed = true; if (typeof opts.onReplay === "function") opts.onReplay({ type: "replay", summaryId: norm.summary.id }); });
     share.addEventListener("click", function () { if (typeof opts.onShare === "function") opts.onShare(Object.assign({ type: "share" }, buildShareIntent(model, { includeNames: !!opts.includeNamesInShare }))); });
-    actions.appendChild(replay); actions.appendChild(share); root.appendChild(actions);
+    if (shareFirst) { actions.appendChild(share); actions.appendChild(replay); } else { actions.appendChild(replay); actions.appendChild(share); }
+    root.appendChild(actions);
     container.appendChild(root);
     var timer = null;
     if (cf && win && win.setTimeout) timer = win.setTimeout(function () { if (cf.parentNode) cf.parentNode.removeChild(cf); }, 4500);
     return {
       ok: true, model: model, el: root, replayButton: replay, shareButton: share, celebrating: celebrate,
-      focus: function () { try { replay.focus(); } catch (e) { /* ignore */ } },
+      focus: function () { try { (shareFirst ? share : replay).focus(); } catch (e) { /* ignore */ } },
       destroy: function () { if (timer && win.clearTimeout) win.clearTimeout(timer); if (root.parentNode) root.parentNode.removeChild(root); }
     };
   }
