@@ -328,7 +328,8 @@ test("wiring: new files are loaded before their users and precached by a bumped 
   assert.ok(pos("markets.js") > 0 && pos("markets.js") < pos("challenge.js"));
   assert.ok(pos("qr.js") > 0 && pos("qr.js") < pos("shareCard.js") && pos("shareCard.js") < pos("score.js"));
   ["/markets.js", "/qr.js", "/shareCard.js"].forEach(function (f) { assert.ok(sw.indexOf('"' + f + '"') > 0, f); });
-  assert.ok(/const CACHE_NAME = "muzika-app-v53";/.test(sw));
+  var ver = /const CACHE_NAME = "muzika-app-v(\d+)";/.exec(sw);
+  assert.ok(ver && Number(ver[1]) >= 53, "shell version bumped past the release that added the files");
   ["dailyBtn", "playInAppLink", "marketSelect"].forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, id); });
   ["markets.js", "qr.js", "shareCard.js"].forEach(function (f) { assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|import\(/.test(read(f)), f); });
 });

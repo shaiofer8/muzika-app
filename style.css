@@ -1229,7 +1229,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: clamp(6px, 1.4vh, 14px);
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   min-block-size: 0;
   inline-size: 100%;
 }
@@ -1263,7 +1263,7 @@ body {
 .screen-short .sleeve,
 .screen-regular .sleeve,
 .screen-tall .sleeve {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   min-block-size: 0;
   gap: clamp(6px, 1.3vh, 14px);
   padding: clamp(10px, 1.6vh, 20px) 14px;
@@ -1304,14 +1304,16 @@ body {
   padding: 1px 10px;
 }
 
-/* The video takes whatever height is left (CAP-1). */
+/* The video keeps its true 16:9 size at full width and never shrinks (spec-player-inline-fix).
+   A squashed player (under YouTube's 200x200 minimum) crams the title link over the play
+   button, so a tap opens YouTube instead of playing. Short screens scroll instead. */
 .video-frame,
 .sleeve .video-frame,
 .screen-short .sleeve .video-frame,
 .screen-regular .sleeve .video-frame {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   aspect-ratio: 16 / 9;
-  min-block-size: 100px;
+  min-block-size: 0;
   max-block-size: none;
 }
 
@@ -1663,10 +1665,6 @@ body {
   .team-chip-plus { min-block-size: 38px; min-inline-size: 42px; }
   .team-chip-score { font-size: 1.15rem; }
   .team-bar-more { min-block-size: 38px; }
-  .video-frame,
-  .sleeve .video-frame,
-  .screen-short .sleeve .video-frame,
-  .screen-regular .sleeve .video-frame { min-block-size: 80px; }
 }
 
 
