@@ -1034,6 +1034,11 @@
   window.addEventListener("muzika:playing", providerFeed("playing"));
   window.addEventListener("muzika:resumed", providerFeed("playing"));
   window.addEventListener("muzika:buffering", providerFeed("buffering"));
+  // A manual pause stops the round clock like a stall does; the end of the song does not.
+  var pauseFeed = providerFeed("buffering");
+  window.addEventListener("muzika:paused", function (e) {
+    if (!(e && e.detail && e.detail.ended)) pauseFeed(e);
+  });
   document.addEventListener("visibilitychange", function () {
     if (!live) return;
     var r = live.adapter.setVisible(!document.hidden);

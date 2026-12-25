@@ -72,7 +72,7 @@ function boot(opts) {
   };
   const handlers = {};
   const els = {};
-  ["songTitle", "songArtist", "songYear", "videoFrame", "revealState", "primaryBtn", "primaryIcon", "primaryLabel",
+  ["songTitle", "songArtist", "songYear", "videoFrame", "revealState", "primaryBtn", "pauseBtn", "pauseIcon", "primaryIcon", "primaryLabel",
     "ytLink", "hideSongBtn", "newBtn", "playStatus", "retryBtn", "decadeSelect", "appShell", "howto", "howtoPlay"].forEach((i) => { els[i] = makeEl(i); });
   els.decadeSelect.options = []; els.decadeSelect.selectedIndex = 0;
   els.playStatus.hidden = true; els.retryBtn.hidden = true;
@@ -164,6 +164,35 @@ check("playing event -> playing state, status hidden, song_started once", () => 
 check("body carries data-play-state for styling hooks", () => {
   const e = boot(); e.boot(makeSongs(10)); eq(e.body.attrs["data-play-state"], "loading");
   e.load(); e.playing(); eq(e.body.attrs["data-play-state"], "playing");
+});
+
+// ---- 1b. spec-player-controls: state from infoDelivery, own play/pause button ----
+function sentTo(e) {
+  const sent = []; e.last().contentWindow.postMessage = (m) => { const d = JSON.parse(m); if (d.event === "command") sent.push(d.func); };
+  return sent;
+}
+check("infoDelivery alone starts playback: no false 'not playing' message after the timeout", () => {
+  const e = boot(); e.boot(makeSongs(10)); e.load();
+  e.yt("infoDelivery", { currentTime: 0 }); eq(e.state(), "loading", "no playerState -> no change");
+  e.yt("infoDelivery", { playerState: 1 }); e.yt("infoDelivery", { playerState: 1 }); e.yt("onStateChange", 1);
+  eq(e.state(), "playing"); eq(e.startedCount(), 1); e.clock.advance(START_TIMEOUT * 2); eq(e.state(), "playing");
+});
+check("pause button: pauses, resumes, follows the player state and never opens a link", () => {
+  const e = boot(); e.boot(makeSongs(10)); e.load(); const sent = sentTo(e);
+  eq(e.els.pauseBtn.disabled, true, "disabled while loading");
+  e.yt("infoDelivery", { playerState: 1 }); eq(e.els.pauseBtn.disabled, false); eq(e.els.pauseIcon.textContent, "\u23F8");
+  e.els.pauseBtn.click(); eq(sent.join(), "pauseVideo");
+  const events = []; ["paused", "resumed", "playing"].forEach((n) => e.win.addEventListener("muzika:" + n, () => events.push(n)));
+  e.yt("infoDelivery", { playerState: 2 }); e.yt("infoDelivery", { playerState: 2 }); eq(e.els.pauseIcon.textContent, "\u25B6");
+  e.els.pauseBtn.click(); eq(sent.join(), "pauseVideo,playVideo");
+  e.yt("infoDelivery", { playerState: 3 }); e.yt("infoDelivery", { playerState: 1 });
+  eq(events.join(), "paused,resumed", "one event per change"); eq(e.els.pauseIcon.textContent, "\u23F8"); eq(e.iframes.length, 1);
+});
+check("blocked autoplay: the button offers play; next song resets a paused button", () => {
+  const e = boot(); e.boot(makeSongs(10)); e.load(); const sent = sentTo(e);
+  e.clock.advance(START_TIMEOUT); eq(e.state(), "retry"); eq(e.els.pauseBtn.disabled, false); eq(e.els.pauseIcon.textContent, "\u25B6");
+  e.els.pauseBtn.click(); eq(sent.join(), "playVideo"); e.yt("infoDelivery", { playerState: 1 }); eq(e.state(), "playing");
+  e.yt("infoDelivery", { playerState: 2 }); e.next(); eq(e.els.pauseBtn.disabled, true); eq(e.els.pauseIcon.textContent, "\u23F8");
 });
 
 // ---- 2. YouTube errors -----------------------------------------------------

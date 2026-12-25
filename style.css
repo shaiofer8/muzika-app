@@ -1960,3 +1960,97 @@ body {
 .history-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
 .history-list .link-btn, #historyClear { min-block-size: 44px; min-inline-size: 44px; }
 #historyClear[hidden] { display: none; }
+
+/* ===== spec-player-controls: own play/pause button, and a player tall enough for YouTube's own controls ===== */
+.play-row {
+  display: flex;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.play-row .shuffle-btn {
+  flex: 1 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.pause-btn {
+  flex: 0 0 64px;
+  min-block-size: 52px;
+  border: 1px solid var(--accent-a);
+  border-radius: 18px;
+  background: var(--accent-wash);
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.pause-btn:disabled {
+  opacity: 0.45;
+}
+
+.sleeve {
+  position: relative;
+}
+
+.sleeve > .round-badge {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 12px;
+  margin: 0;
+}
+
+.reveal-state {
+  flex-flow: row wrap;
+  justify-content: center;
+}
+
+.reveal-state .title {
+  flex: 1 0 100%;
+}
+
+.reveal-state .artist {
+  min-inline-size: 0;
+}
+
+@media (max-height: 960px) {
+  .visualizer,
+  .hint {
+    display: none;
+  }
+
+  .now-row {
+    padding-block-start: 26px;
+  }
+
+  .secondary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .secondary-actions .share-btn,
+  .secondary-actions .yt-link {
+    min-inline-size: 0;
+    padding-inline: 6px;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
+
+@media (min-height: 740px) {
+  .video-frame,
+  .sleeve .video-frame,
+  .screen-short .sleeve .video-frame,
+  .screen-regular .sleeve .video-frame {
+    min-block-size: 164px;
+  }
+}
+
+@media (min-height: 780px) {
+  .video-frame,
+  .sleeve .video-frame,
+  .screen-short .sleeve .video-frame,
+  .screen-regular .sleeve .video-frame {
+    min-block-size: 200px;
+  }
+}
