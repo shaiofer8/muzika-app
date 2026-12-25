@@ -77,7 +77,7 @@ function boot(opts) {
     },
     Event: function () {}
   });
-  ["i18n.js", "challenge.js"].concat(opts.files || ["score.js", "share.js"]).forEach(function (f) {
+  ["i18n.js", "markets.js", "challenge.js"].concat(opts.files || ["qr.js", "shareCard.js", "score.js", "share.js"]).forEach(function (f) {
     vm.runInContext(read(f), ctx, { filename: f });
   });
   return { win: win, els: els, events: events, opened: opened, ctx: ctx, nav: nav, doc: doc };
@@ -277,7 +277,9 @@ test("score share native: active challenge link has only seed/lang/v (+bounded p
   assert.strictEqual(e.events[0].params.source, "score");
   var m = p.text.match(/https:\/\/\S+/g); var url = new URL(m[m.length - 1]);
   // SPEC-funnel-attribution: the message link also says it came from a score share (source only, no ids)
-  assert.deepStrictEqual(Array.from(url.searchParams.keys()).sort(), ["lang", "seed", "utm_medium", "utm_source", "v"]);
+  // SPEC-growth-sharing decision 2 (b = score to beat, display only) and SPEC-growth-markets CAP-7 (m = market).
+  assert.deepStrictEqual(Array.from(url.searchParams.keys()).sort(), ["b", "lang", "m", "seed", "utm_medium", "utm_source", "v"]);
+  assert.strictEqual(url.searchParams.get("m"), "en-US");
   assert.strictEqual(url.searchParams.get("utm_source"), "share");
   assert.strictEqual(url.searchParams.get("utm_medium"), "score");
   assert.ok(p.files && p.files.length === 1);

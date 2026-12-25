@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v52"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v53"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -24,6 +24,9 @@ const APP_SHELL = [
   "/eventPacks.js",
   "/sessionStore.js",
   "/gameFinale.js",
+  "/markets.js",
+  "/qr.js",
+  "/shareCard.js",
   "/gameFinale.css",
   "/share.js",
   "/songs/he.js",

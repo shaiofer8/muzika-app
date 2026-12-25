@@ -137,7 +137,7 @@ function boot(opts) {
   g.setTimeout = g.setTimeout.bind(g); g.clearTimeout = g.clearTimeout.bind(g);
   if (opts.songsByLang) g.SONGS_BY_LANG = opts.songsByLang;
 
-  const files = ["i18n.js", "analytics.js", "challenge.js", "musicProvider.js", "shuffleEngine.js", "app.js", "score.js", "share.js"];
+  const files = ["i18n.js", "analytics.js", "markets.js", "challenge.js", "musicProvider.js", "shuffleEngine.js", "app.js", "qr.js", "shareCard.js", "score.js", "share.js"];
   if (!opts.noLang) files.push("lang.js");
   if (opts.noLang) {
     // stand-in language controller backed by the REAL dictionary
@@ -266,7 +266,7 @@ test("10 skip/auto-skip: unavailable song replaced by a different eligible one, 
   e.error(150);
   assert.notStrictEqual(e.title(), first); assert.strictEqual(e.iframes.length, 2); assert.ok(/1$/.test(e.badge().textContent), "auto-skip is not a new round");
   assert.strictEqual(e.status().textContent, tr(e, "songUnavailableSkip"));
-  const ev = e.events().find((x) => x.name === "video_unavailable"); assert.ok(ev); assert.deepStrictEqual(Object.keys(ev.params).sort(), ["session_id", "tv"]);
+  const ev = e.events().find((x) => x.name === "video_unavailable"); assert.ok(ev); assert.deepStrictEqual(Object.keys(ev.params).filter((k) => k !== "market" && k !== "ui_lang").sort(), ["session_id", "tv"]); // SPEC-growth-markets CAP-7: market context only
 });
 test("11 bounded recovery: 4 consecutive failures -> single unavailable state, ONE retry control, retry gives a fresh iframe and counts once", () => {
   const e = boot({ noLang: true }); e.initSongs(SONGS(30));
@@ -424,7 +424,8 @@ test("29 score share: names/scores only in the message body, never in the link; 
   let payload = null; const e = boot({ noLang: true, search: "?seed=4242&lang=fr&v=1", share: (p) => { payload = p; return Promise.resolve(); } });
   e.g.MuzikaMatchCore.getState().names[0] = "Secret Team ✦"; e.g.MuzikaMatchCore.changeScore(0, 1);
   await e.g.MuzikaScore.share(); await e.flush();
-  assert.ok(payload.text.indexOf("Secret Team") !== -1);
+  // SPEC-growth-sharing decision 4: typed team names stay off the card and the message unless the host switches them on.
+  assert.ok(payload.text.indexOf("Secret Team") === -1);
   const link = /https:\/\/muzika\.sofrimyamim\.com\/\?[^\s]+/.exec(payload.text)[0]; const u = new URL(link);
   assert.ok(/^[1-9]\d{0,9}$/.test(u.searchParams.get("seed"))); assert.strictEqual(u.searchParams.get("v"), "1"); assert.ok(!/Secret|Team/.test(link));
   assert.strictEqual(J(e.names().filter((n) => /^share_/.test(n))), J(["share_clicked", "share_native_resolved"]));
@@ -527,7 +528,7 @@ test("39 touch targets >=44px where specified, readable font floor, logical (RTL
 test("40 no real network: gtag script is the only external script reference (existing, unchanged); no new provider/endpoint in code", () => {
   const code = ["app.js", "musicProvider.js", "analytics.js", "score.js", "share.js", "challenge.js", "lang.js"].map(read).join("\n");
   const urls = (code.match(/https?:\/\/[^"' )`]+/g) || []).map((u) => u.replace(/[?#].*$/, ""));
-  const allowed = /^(https:\/\/www\.youtube\.com|https:\/\/i\.ytimg\.com|https:\/\/www\.googletagmanager\.com|https:\/\/wa\.me|https:\/\/muzika\.sofrimyamim\.com|https:\/\/play\.google\.com)/;
+  const allowed = /^(https:\/\/www\.youtube\.com|https:\/\/i\.ytimg\.com|https:\/\/www\.googletagmanager\.com|https:\/\/wa\.me|https:\/\/t\.me|https:\/\/muzika\.sofrimyamim\.com|https:\/\/play\.google\.com)/;
   const bad = urls.filter((u) => !allowed.test(u)); assert.deepStrictEqual(bad, []);
   assert.ok(!/\bfetch\(|XMLHttpRequest|sendBeacon/.test(code));
 });

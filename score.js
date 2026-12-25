@@ -478,41 +478,44 @@
     return chip;
   }
 
-  // Draws a 1080x1350 result card: teams, scores, and the challenge link. Returns a PNG Blob.
-  function buildScoreCard(link) {
+  // ---- SPEC-growth-sharing CAP-2 / SPEC-growth-markets: result card, share message, finale share panel ----
+  // The card shows the winning score and the songs played (decision 1); typed names only when switched on (decision 4).
+  function cardStorage() { try { return window.localStorage; } catch (e) { return null; } }
+  function cardNamesOn() { var C = window.MuzikaShareCard; return !!(C && C.namesOn(cardStorage())); }
+  function songsPlayed() {
+    try { var a = window.MuzikaApp; return a && a.getRound ? a.getRound() : 0; } catch (e) { return 0; }
+  }
+  function cardModel() {
+    var C = window.MuzikaShareCard, core = window.MuzikaShareCore;
+    var groups = [];
+    for (var i = 0; i < state.teamCount; i++) groups.push({ name: state.names[i], score: state.scores[i] || 0, custom: !!state.customNames[i] });
+    var ch = window.MuzikaChallenge;
+    // A finished game cannot be reproduced by a fresh random seed: the card carries a challenge link only when this
+    // game really is an active, matching challenge (or today's songs); otherwise the plain invite address.
+    var activeLink = ch && ch.activeLink ? ch.activeLink({ beat: maxScore() }) : null;
+    var kind = activeLink ? (ch.role === "daily" ? "daily" : "challenge") : "plain";
+    var link = activeLink || (core ? core.WEB_URL : "");
+    return C.model({ t: t, lang: uiLang(), groups: groups, showNames: cardNamesOn(), songs: songsPlayed(), link: link, kind: kind });
+  }
+  function mediumOf(m) { return m.kind === "daily" ? "daily" : "score"; }
+  function qrLink(m) { var core = window.MuzikaShareCore; return core && core.tagLink ? core.tagLink(m.link, "qr") : m.link; }
+  function blobToBase64(blob) {
     return new Promise(function (resolve) {
-      var canvas = document.createElement("canvas");
-      canvas.width = 1080;
-      canvas.height = 1350;
-      var ctx = canvas.getContext("2d");
-      var grad = ctx.createLinearGradient(0, 0, 1080, 1350);
-      grad.addColorStop(0, "#2a1763");
-      grad.addColorStop(1, "#090d19");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, 1350);
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#f5f7ff";
-      ctx.font = "bold 96px sans-serif";
-      ctx.fillText("Muzika Party", 540, 200);
-      var rowTop = 340;
-      state.names.forEach(function (name, i) {
-        ctx.fillStyle = "rgba(255,255,255,0.08)";
-        ctx.fillRect(120, rowTop + i * 150, 840, 120);
-        ctx.fillStyle = "#f5f7ff";
-        ctx.font = "600 56px sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(name, 900, rowTop + i * 150 + 76);
-        ctx.textAlign = "left";
-        ctx.fillStyle = "#c3b1ff";
-        ctx.font = "bold 72px sans-serif";
-        ctx.fillText(String(state.scores[i]), 180, rowTop + i * 150 + 80);
-      });
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#bdc8df";
-      ctx.font = "44px sans-serif";
-      ctx.fillText(link.replace(/^https?:\/\//, "").slice(0, 60), 540, 1250);
-      canvas.toBlob(function (blob) { resolve(blob); }, "image/png");
+      if (!blob || typeof FileReader !== "function") { resolve(""); return; }
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { var r = String(fr.result || ""); resolve(r.indexOf(",") > 0 ? r.slice(r.indexOf(",") + 1) : ""); };
+        fr.onerror = function () { resolve(""); };
+        fr.readAsDataURL(blob);
+      } catch (e) { resolve(""); }
     });
+  }
+  function cardBlob(m) {
+    var C = window.MuzikaShareCard;
+    if (!C) return Promise.resolve(null);
+    var withQr = Object.assign({}, m, { link: qrLink(m) });
+    withQr.linkText = m.linkText; // the picture shows the clean address; the QR carries utm_medium=qr
+    return C.toBlob(document, withQr).catch(function () { return null; });
   }
 
   var scoreBusy = false;
@@ -532,23 +535,23 @@
   function shareScore() {
     if (scoreBusy) return; // repeated taps must not double count
     var core = window.MuzikaShareCore;
-    if (!core) return;
+    if (!core || !window.MuzikaShareCard) return;
     scoreBusy = true;
     var panel = document.getElementById("scoreShareFallback");
     if (panel) panel.hidden = true;
-    var lines = state.names.map(function (name, i) { return name + ": " + state.scores[i]; });
-    // A finished game cannot be reproduced by a fresh random seed: the result carries a challenge link
-    // only when this game really is an active, matching challenge; otherwise the plain invite URL.
-    var activeLink = window.MuzikaChallenge && window.MuzikaChallenge.activeLink ? window.MuzikaChallenge.activeLink() : null;
-    var link = activeLink || core.WEB_URL;
-    // Names and scores travel only in the message body the user sends, never in the URL.
+    var m = cardModel();
     // The message link is tagged as a score share (SPEC-funnel-attribution); the card image shows the clean link.
-    var sentLink = core.tagLink ? core.tagLink(link, "score") : link;
-    var message = t(activeLink ? "shareChallengeText" : "shareText") +"\n" + lines.join("\n") + "\n" + sentLink;
-    var sharePromise;
+    var sentLink = core.tagLink ? core.tagLink(m.link, mediumOf(m)) : m.link;
+    var message = m.link ? m.message.replace(m.link, sentLink) : m.message;
+    var bridge = core.hasBridge && core.hasBridge();
     var canNative = typeof navigator.share === "function";
-    var cardPromise = canNative ? buildScoreCard(link).catch(function () { return null; }) : Promise.resolve(null);
-    sharePromise = cardPromise.then(function (blob) {
+    var cardPromise = (bridge || canNative) ? cardBlob(m) : Promise.resolve(null);
+    var sharePromise = cardPromise.then(function (blob) {
+      if (bridge) {
+        return blobToBase64(blob).then(function (b64) {
+          return core.run({ source: "score", text: message, imageBase64: b64, showFallback: showScoreFallback });
+        });
+      }
       var files = [];
       if (blob && typeof File === "function") {
         try { files = [new File([blob], "muzika-score.png", { type: "image/png" })]; } catch (e) { files = []; }
@@ -561,6 +564,110 @@
     });
     sharePromise.then(function () { scoreBusy = false; }, function () { scoreBusy = false; });
     return sharePromise;
+  }
+
+  // Finale share panel: card preview, copy link, messaging apps in the market's order, QR, names switch.
+  var previewUrl = null;
+  function revokePreview() {
+    if (previewUrl && window.URL && URL.revokeObjectURL) { try { URL.revokeObjectURL(previewUrl); } catch (e) { /* ignore */ } }
+    previewUrl = null;
+  }
+  function buildSharePanel() {
+    var core = window.MuzikaShareCore;
+    if (!core || !window.MuzikaShareCard) return null;
+    var m = cardModel();
+    var medium = mediumOf(m);
+    var sentLink = core.tagLink ? core.tagLink(m.link, medium) : m.link;
+    var message = m.link ? m.message.replace(m.link, sentLink) : m.message;
+    var panel = document.createElement("div");
+    panel.className = "mz-share-panel";
+
+    var img = document.createElement("img");
+    img.className = "mz-card-preview";
+    img.alt = t("cardPreviewAlt");
+    img.hidden = true;
+    function renderPreview(model) {
+      cardBlob(model).then(function (blob) {
+        if (!blob || !window.URL || !URL.createObjectURL) return;
+        revokePreview();
+        previewUrl = URL.createObjectURL(blob);
+        img.src = previewUrl;
+        img.hidden = false;
+      });
+    }
+    renderPreview(m);
+
+    var tools = document.createElement("div");
+    tools.className = "mz-share-tools";
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "mzf-btn mz-share-copy";
+    copy.textContent = t("copyLink");
+    copy.addEventListener("click", function () {
+      var clip = navigator.clipboard;
+      track("link_copied", { source: "score" });
+      if (clip && clip.writeText) {
+        Promise.resolve(clip.writeText(sentLink)).then(function () { copy.textContent = t("shareCopied"); }, function () { showScoreFallback(message); });
+      } else showScoreFallback(message);
+    });
+    tools.appendChild(copy);
+    var market = window.MuzikaMarket ? window.MuzikaMarket.get() : null;
+    var channels = window.MuzikaMarket ? window.MuzikaMarket.channelsFor(market) : ["whatsapp", "telegram", "sms"];
+    channels.forEach(function (ch) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "mzf-btn mz-share-channel mz-ch-" + ch;
+      b.textContent = t("via_" + ch);
+      b.addEventListener("click", function () {
+        var url = core.channelUrl ? core.channelUrl(ch, message, sentLink) : null;
+        if (!url) return;
+        track("share_channel_opened", { source: "score", channel: ch });
+        window.open(url, "_blank", "noopener"); // the person still presses send in that app
+      });
+      tools.appendChild(b);
+    });
+    panel.appendChild(tools);
+
+    var Q = window.MuzikaQR;
+    var code = Q ? Q.encode(qrLink(m), { ecl: "M" }) : null;
+    if (code) {
+      var box = document.createElement("figure");
+      box.className = "mz-qr";
+      var cv = document.createElement("canvas");
+      var px = 5;
+      cv.width = cv.height = (code.size + 8) * px;
+      cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", t("qrCaption"));
+      var ctx = cv.getContext && cv.getContext("2d");
+      if (ctx) Q.draw(ctx, code, 0, 0, px, { dark: "#12082e", light: "#ffffff" });
+      var cap = document.createElement("figcaption");
+      cap.textContent = t("qrCaption");
+      box.appendChild(cv);
+      box.appendChild(cap);
+      panel.appendChild(box);
+      track("qr_shown", { kind: m.kind });
+    }
+
+    var anyCustom = state.customNames.some(function (c) { return c === true; });
+    if (anyCustom) {
+      var lab = document.createElement("label");
+      lab.className = "mz-names-toggle";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = cardNamesOn();
+      cb.addEventListener("change", function () {
+        window.MuzikaShareCard.setNamesOn(cardStorage(), cb.checked);
+        track("card_names_toggled", { enabled: cb.checked });
+        renderPreview(cardModel());
+      });
+      var span = document.createElement("span");
+      span.textContent = t("showNames");
+      lab.appendChild(cb);
+      lab.appendChild(span);
+      panel.appendChild(lab);
+    }
+    track("share_card_shown", { trigger: "finale", kind: m.kind });
+    return { preview: img, tools: panel };
   }
 
   (function () {
@@ -1131,6 +1238,7 @@
   function finaleVisible() { return !!mEls.finale && !mEls.finale.hidden; }
   function hideFinale() {
     if (finaleCtl) { try { finaleCtl.destroy(); } catch (e) { /* ignore */ } finaleCtl = null; }
+    revokePreview();
     if (mEls.finale) { mEls.finale.hidden = true; mEls.finale.textContent = ""; }
   }
 
@@ -1144,6 +1252,10 @@
         var finished = sessionStore.complete({ gameId: saved.gameId, outcome: "finished" });
         if (!finished.ok || finished.historyReason) say(t("sessionSaveFail"), true);
       }
+    }
+    var ch = typeof window !== "undefined" ? window.MuzikaChallenge : null;
+    if (ch && ch.isChallenge && (ch.role === "recipient" || ch.role === "sender" || ch.role === "daily")) {
+      track("challenge_match_completed", { role: ch.role, medium: ch.medium || "none" });
     }
     showFinale();
     renderHistory();
@@ -1210,9 +1322,19 @@
     }
     finaleCtl = F.render(mEls.finale, summary, {
       lang: uiLang(), achievements: achievements,
+      shareFirst: true, shareLabel: t("shareCta"),
       onReplay: function () { replay(); },
       onShare: function () { shareScore(); }
     });
+    if (finaleCtl && finaleCtl.shareButton && finaleCtl.shareButton.parentNode && finaleCtl.el) {
+      // Order: card preview, then "share the challenge" (main) and "play again", then link, apps, QR, names switch.
+      var sp = buildSharePanel();
+      var actions = finaleCtl.shareButton.parentNode;
+      if (sp) {
+        finaleCtl.el.insertBefore(sp.preview, actions);
+        if (actions.nextSibling) finaleCtl.el.insertBefore(sp.tools, actions.nextSibling); else finaleCtl.el.appendChild(sp.tools);
+      }
+    }
     if (finaleCtl && finaleCtl.focus) finaleCtl.focus();
   }
 

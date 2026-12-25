@@ -91,7 +91,7 @@ function boot(opts) {
     get: function () { return this.current; }
   };
   if (opts.realAnalytics) vm.runInContext(read("analytics.js"), ctx);
-  ["challenge.js", "shuffleEngine.js", "app.js", "score.js", "share.js"].forEach(function (f) { vm.runInContext(read(f), ctx, { filename: f }); });
+  ["markets.js", "challenge.js", "shuffleEngine.js", "app.js", "qr.js", "shareCard.js", "score.js", "share.js"].forEach(function (f) { vm.runInContext(read(f), ctx, { filename: f }); });
   return {
     win: win, els: els, events: events, played: played, opened: opened, replaced: replaced, storage: storage,
     init: function (songs) { win.MuzikaApp.init(songs || SONGS(60)); },
@@ -151,15 +151,17 @@ test("07 unsupported language in link ignored, seed kept", function () {
 });
 
 // ---------------------------------------------------------------- link building / privacy
-test("08 created link: canonical origin, only seed/lang/v/n/d/k, no private data", function () {
+test("08 created link: canonical origin, only seed/lang/v/n/d/k (+ market m), no private data", function () {
   var e = boot({}); var u = new URL(e.win.MuzikaChallenge.create({ pool: 55, decade: 1990, newMode: true }).link);
   assert.strictEqual(u.origin + "/", WEB);
-  assert.deepStrictEqual(Array.from(u.searchParams.keys()).sort(), ["d", "k", "lang", "n", "seed", "v"]);
+  // SPEC-growth-markets CAP-7: the market of the sender's language may ride along (closed list only).
+  assert.deepStrictEqual(Array.from(u.searchParams.keys()).filter(function (k) { return k !== "m"; }).sort(), ["d", "k", "lang", "n", "seed", "v"]);
+  var m = u.searchParams.get("m"); assert.ok(m === null || e.win.MuzikaMarket.isKnown(m));
   assert.ok(/^[1-9]\d{0,9}$/.test(u.searchParams.get("seed")));
 });
 test("09 created link omits unset/invalid filters", function () {
   var e = boot({}); var u = new URL(e.win.MuzikaChallenge.create({ pool: 0, decade: 1995, newMode: false }).link);
-  assert.deepStrictEqual(Array.from(u.searchParams.keys()).sort(), ["lang", "seed", "v"]);
+  assert.deepStrictEqual(Array.from(u.searchParams.keys()).filter(function (k) { return k !== "m"; }).sort(), ["lang", "seed", "v"]);
   assert.strictEqual(new URL(e.win.MuzikaChallenge.create({ pool: "x<y", decade: "abc" }).link).searchParams.get("n"), null);
 });
 test("10 each new challenge gets a fresh seed (not reused)", function () {
