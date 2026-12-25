@@ -78,7 +78,7 @@ function boot(opts) {
     },
     Event: function () {}
   });
-  ["i18n.js", "challenge.js"].concat(opts.files || ["score.js", "share.js"]).forEach(function (f) {
+  ["i18n.js", "markets.js", "challenge.js"].concat(opts.files || ["qr.js", "shareCard.js", "score.js", "share.js"]).forEach(function (f) {
     vm.runInContext(read(f), ctx, { filename: f });
   });
   return { win: win, els: els, events: events, opened: opened, ctx: ctx, nav: nav, doc: doc };
@@ -167,7 +167,7 @@ test("challenge button: the shared message carries share/challenge and a valid s
   assert.strictEqual(p.utm_medium, "challenge");
   assert.ok(/^[1-9]\d*$/.test(p.seed));
 });
-test("score share: message link is share/score; names stay in the text, never in the url", async function () {
+test("score share: message link is share/score; names never in the url, and off the text by default", async function () {
   var sent = [];
   var e = langMod(boot({ share: function (p) { sent.push(p); return Promise.resolve(); } }));
   e.win.MuzikaMatchCore.getState().names = ["Secret Team", "B"];
@@ -176,7 +176,8 @@ test("score share: message link is share/score; names stay in the text, never in
   var links = linksIn(sent[0].text);
   assert.strictEqual(links.length, 1);
   assert.deepStrictEqual(qs(links[0]), { utm_source: "share", utm_medium: "score" });
-  assert.ok(sent[0].text.indexOf("Secret Team") !== -1);
+  // SPEC-growth-sharing decision 4: typed names are off by default (the host can switch them on for the card).
+  assert.ok(sent[0].text.indexOf("Secret Team") === -1);
   assert.ok(links[0].indexOf("Secret") === -1);
 });
 

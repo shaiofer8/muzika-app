@@ -79,7 +79,20 @@
     sw_offline_page: { sw: "s", count: "n" },
     sw_retire_generation: { sw: "s", count: "n" },
     sw_status: { sw: "s", controlled: "b" },
-    boot_stalled: { sw: "s", delivery: ["live", "deferred"] }
+    boot_stalled: { sw: "s", delivery: ["live", "deferred"] },
+    // SPEC-growth-markets (v3.0) CAP-6/CAP-7: the loop and the market. No seed, names, scores of named teams, songs or URLs.
+    share_card_shown: { trigger: ["finale"], kind: ["challenge", "daily", "plain"] },
+    share_bridge_opened: { source: ["invite", "score", "challenge"], image: "b" },
+    share_channel_opened: { source: ["invite", "score", "challenge"], channel: ["whatsapp", "telegram", "sms"] },
+    link_copied: { source: ["invite", "score", "challenge"] },
+    qr_shown: { kind: ["challenge", "daily", "plain"] },
+    card_names_toggled: { enabled: "b" },
+    install_attributed: { medium: ["invite", "score", "challenge", "qr", "daily", "none"], has_challenge: "b" },
+    challenge_match_completed: { role: ["recipient", "sender", "daily"], medium: ["invite", "score", "challenge", "qr", "daily", "none"] },
+    daily_started: {},
+    play_in_app_clicked: {},
+    market_detected: { method: ["link", "choice", "device", "default", "none"] },
+    market_switched: { from_market: "s", to_market: "s" }
   };
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };
@@ -140,11 +153,24 @@
 
   function newSessionId() { return now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
 
+  // SPEC-growth-markets CAP-7 (REQ-21): every event carries the market and the interface language, when they are
+  // clean short tokens. A report per market, never one world average. Market is "he-IL", "es-MX" or "<lang>-XX".
+  function marketContext(clean) {
+    try {
+      var m = window.MuzikaMarket && window.MuzikaMarket.get && window.MuzikaMarket.get();
+      if (typeof m === "string" && /^[a-z]{2}-[A-Z]{2}$/.test(m)) clean.market = m;
+      var l = window.MuzikaLang && window.MuzikaLang.get && window.MuzikaLang.get();
+      if (typeof l === "string" && /^[a-z]{2}$/.test(l)) clean.ui_lang = l;
+    } catch (e) { /* context is optional */ }
+    return clean;
+  }
+
   function send(name, params) {
     var clean = sanitize(name, params);
     if (clean === null) return false; // invalid event: dropped, never sent
     clean.session_id = sessionId;
     clean.tv = TAXONOMY_VERSION;
+    marketContext(clean);
     if (window.MUZIKA_DEBUG_ANALYTICS && window.console && console.log) {
       console.log("[analytics]", name, clean);
     }
@@ -167,6 +193,7 @@
       if (clean === null) { resolve(false); return; }
       clean.session_id = sessionId;
       clean.tv = TAXONOMY_VERSION;
+      marketContext(clean);
       var done = false, timer = null;
       function finish(v) { if (done) return; done = true; if (timer !== null) clearTimeout(timer); resolve(v); }
       timer = setTimeout(function () { finish(false); }, CONFIRM_MS);

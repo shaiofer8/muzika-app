@@ -49,6 +49,17 @@
     return n >= 1900 && n <= 2090 ? n : null;
   }
   function parseNewMode(value) { return value === "1" ? true : null; }
+  // SPEC-growth-sharing decision 2: the score to beat, display only, never trusted for anything else.
+  function parseBeat(value) {
+    if (typeof value !== "string" || !/^(0|[1-9]\d{0,3})$/.test(value)) return null;
+    return Number(value);
+  }
+  // SPEC-growth-markets CAP-7: a market id from the closed list in markets.js, else nothing.
+  function parseMarket(value) {
+    return window.MuzikaMarket && window.MuzikaMarket.isKnown && window.MuzikaMarket.isKnown(value) ? value : null;
+  }
+  var MEDIUMS = ["invite", "score", "challenge", "qr", "daily"];
+  function parseMedium(value) { return MEDIUMS.indexOf(value) >= 0 ? value : null; }
 
   var params;
   try { params = new URLSearchParams(window.location.search); } catch (e) { params = new URLSearchParams(""); }
@@ -58,6 +69,9 @@
   var linkPool = seed !== null ? parsePoolSize(params.get("n")) : null;
   var linkDecade = seed !== null ? parseDecade(params.get("d")) : null;
   var linkNew = seed !== null ? parseNewMode(params.get("k")) : null;
+  var linkBeat = seed !== null ? parseBeat(params.get("b")) : null;
+  var linkMarket = seed !== null ? parseMarket(params.get("m")) : null;
+  var linkMedium = parseMedium(params.get("utm_medium"));
 
   var api = {
     isChallenge: false,
@@ -67,6 +81,9 @@
     linkPool: null,
     decade: null,
     newMode: null,
+    beat: null,            // score to beat from the link (display only)
+    market: null,          // market from the link
+    medium: null,          // utm_medium of the link that opened this page
     versionDiffers: false,
     poolDiffers: false,
     langDiffers: false,
@@ -75,7 +92,9 @@
     parseSeed: parseSeed,
     parseLang: parseLang,
     parsePoolSize: parsePoolSize,
-    parseDecade: parseDecade
+    parseDecade: parseDecade,
+    parseBeat: parseBeat,
+    parseMarket: parseMarket
   };
 
   function activate(s, role, info) {
@@ -86,6 +105,8 @@
     api.linkPool = info.pool || null;
     api.decade = info.decade || null;
     api.newMode = info.newMode || null;
+    api.beat = typeof info.beat === "number" ? info.beat : null;
+    api.market = info.market || null;
     api.versionDiffers = info.version !== CATALOG_VERSION;
     api.poolDiffers = false;
     api.langDiffers = false;
@@ -129,8 +150,13 @@
       if (exitBtn) exitBtn.hidden = true;
       return;
     }
-    var text = window.MuzikaLang ? window.MuzikaLang.t(api.role === "sender" ? "challengeBannerSender" : "challengeBanner") : "";
-    if (!text || text === "challengeBanner" || text === "challengeBannerSender") return;
+    var key = api.role === "sender" ? "challengeBannerSender" : api.role === "daily" ? "dailyBanner" : "challengeBanner";
+    var text = window.MuzikaLang ? window.MuzikaLang.t(key) : "";
+    if (!text || text === key) return;
+    if (api.role === "recipient" && api.beat !== null) {
+      var beat = note("challengeBeat");
+      if (beat) text += " " + beat.replace("{b}", String(api.beat));
+    }
     // Honest promise: only a matching version + pool + language gets the "same songs" note.
     if (api.role === "recipient") {
       if (api.versionDiffers || api.poolDiffers || api.langDiffers) {
@@ -172,6 +198,10 @@
     var d = opts.decade !== undefined && opts.decade !== null ? parseDecade(String(opts.decade)) : null;
     if (d !== null) url.searchParams.set("d", String(d));
     if (opts.newMode === true) url.searchParams.set("k", "1");
+    var b = opts.beat !== undefined && opts.beat !== null ? parseBeat(String(opts.beat)) : null;
+    if (b !== null) url.searchParams.set("b", String(b));
+    var m = parseMarket(opts.market !== undefined ? opts.market : (window.MuzikaMarket && window.MuzikaMarket.get && window.MuzikaMarket.get()));
+    if (m && (!l || m.indexOf(l + "-") === 0)) url.searchParams.set("m", m);
     return url.toString();
   }
 
@@ -198,9 +228,32 @@
   }
 
   // קישור לשיתוף תוצאה: רק אם המשחק הנוכחי הוא באמת אתגר פעיל; אחרת null (אין הבטחת שווא).
-  function activeLink() {
+  // opts.beat: the winning score of this game, carried as "b" (display only).
+  function activeLink(opts) {
     if (!api.isChallenge || api.langDiffers || api.poolDiffers || api.versionDiffers) return null;
-    return makeLink({ seed: api.seed, lang: api.lang, pool: api.linkPool, decade: api.decade, newMode: api.newMode });
+    return makeLink({ seed: api.seed, lang: api.lang, pool: api.linkPool, decade: api.decade, newMode: api.newMode, beat: opts && opts.beat });
+  }
+
+  // ---- SPEC-growth-markets CAP-10: songs of the day. Same seed for everyone playing one language on one local date.
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  // FNV-1a over "YYYY-MM-DD|lang" -> 1..4294967295 (never 0, so it passes parseSeed).
+  function dailySeed(day, lang) {
+    var str = String(day) + "|" + String(lang || "");
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h === 0 ? 1 : h;
+  }
+  // Explicit user action. Starts today's sequence for the current language. Returns the seed.
+  function startDaily(opts) {
+    opts = opts || {};
+    var l = parseLang(opts.lang || (window.MuzikaLang && window.MuzikaLang.get())) || null;
+    var s = dailySeed(dayKey(opts.date), l);
+    activate(s, "daily", { version: CATALOG_VERSION, lang: l, pool: parsePoolSize(String(opts.pool)), decade: null, newMode: null });
+    showBanner();
+    return s;
   }
 
   api.showBanner = showBanner;
@@ -211,10 +264,22 @@
   api.startCreated = startCreated;
   api.activeLink = activeLink;
   api.makeLink = makeLink;
+  api.dailySeed = dailySeed;
+  api.dayKey = dayKey;
+  api.startDaily = startDaily;
+  api.medium = linkMedium;
   window.MuzikaChallenge = api;
 
+  // SPEC-growth-markets CAP-4: the Android app adds ir=1 only on the first open after an install whose
+  // Play referrer it read. Reported once, with the medium and whether a challenge came with it. Nothing else.
+  if (params.get("ir") === "1") {
+    try {
+      if (window.MuzikaAnalytics) window.MuzikaAnalytics.track("install_attributed", { medium: linkMedium || "none", has_challenge: seed !== null });
+    } catch (e) { /* never blocks the game */ }
+  }
+
   if (seed !== null) {
-    activate(seed, "recipient", { version: linkVersion, lang: linkLang, pool: linkPool, decade: linkDecade, newMode: linkNew });
+    activate(seed, "recipient", { version: linkVersion, lang: linkLang, pool: linkPool, decade: linkDecade, newMode: linkNew, beat: linkBeat, market: linkMarket });
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showBanner);
     else showBanner();
   }

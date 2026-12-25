@@ -24,6 +24,32 @@
     return "https://wa.me/?text=" + encodeURIComponent(text);
   }
 
+  // SPEC-growth-markets CAP-9: deep links that open a messaging app with the message ready. They open only from a
+  // deliberate tap, and the person still presses send there. In the Android app they open through openExternally.
+  function channelUrl(channel, text, link) {
+    if (channel === "whatsapp") return whatsappUrl(text);
+    if (channel === "telegram") {
+      var body = link ? String(text).replace(link, "").replace(/\s+$/, "") : text;
+      return "https://t.me/share/url?url=" + encodeURIComponent(link || WEB_URL) + "&text=" + encodeURIComponent(body);
+    }
+    if (channel === "sms") return "sms:?&body=" + encodeURIComponent(text);
+    return null;
+  }
+
+  // SPEC-growth-sharing CAP-1: the Android app exposes window.MuzikaShareNative (MainActivity). It opens the system
+  // share sheet with the card image and the text. Returns false when the bridge is missing or refused.
+  // The app registers it with WebViewCompat.addWebMessageListener for https://muzika.sofrimyamim.com only, so it
+  // exists only on the app's own pages (never in the YouTube frame); messages are JSON {type, text, image}.
+  function bridge() {
+    var b = typeof window !== "undefined" ? window.MuzikaShareNative : null;
+    if (!b) return null;
+    if (typeof b.share === "function") return b;
+    if (typeof b.postMessage === "function") {
+      return { share: function (text, image) { b.postMessage(JSON.stringify({ type: "share", text: String(text), image: image ? String(image) : "" })); return true; } };
+    }
+    return null;
+  }
+
   // Outcomes: native_resolved | cancelled | copied | fallback_shown | unknown.
   // "native_resolved" only means the share sheet promise resolved — not that anyone received anything.
   // ctx: { source, text (full message incl. link), url, title, files, showFallback(text) }
@@ -31,6 +57,16 @@
     var source = ctx.source || "invite";
     var base = { source: source };
     track("share_clicked", base);
+
+    var nb = bridge();
+    if (nb) {
+      var opened = false;
+      try { opened = nb.share(String(ctx.text), ctx.imageBase64 ? String(ctx.imageBase64) : "") === true; } catch (e) { opened = false; }
+      if (opened) {
+        track("share_bridge_opened", { source: source, image: !!ctx.imageBase64 });
+        return Promise.resolve("bridge_opened");
+      }
+    }
 
     function fallback(reason) {
       var shown = false;
@@ -78,7 +114,7 @@
 
   // SPEC-funnel-attribution CAP-1: every link we put in a message says where it came from
   // (utm_source=share, utm_medium=invite|score|challenge). Only the source is marked: no ids, names or scores.
-  var MEDIUMS = { invite: 1, score: 1, challenge: 1 };
+  var MEDIUMS = { invite: 1, score: 1, challenge: 1, qr: 1, daily: 1 };
   function tagLink(link, medium) {
     if (!has(MEDIUMS, medium)) return link;
     try {
@@ -89,9 +125,23 @@
     } catch (e) { return link; }
   }
   // Play Store reads campaign data from its own "referrer" parameter (Install Referrer format).
-  function playLink(medium) {
-    if (!has(MEDIUMS, medium)) return PLAY_URL;
-    return PLAY_URL + "&referrer=" + encodeURIComponent("utm_source=share&utm_medium=" + medium);
+  // SPEC-growth-sharing CAP-4: a challenge's public parameters may ride along, so the app can open the same
+  // challenge on its first launch. Only the allowlisted keys pass; the app checks them again.
+  var REF_KEYS = ["seed", "lang", "v", "n", "d", "k", "b", "m"];
+  function playLink(medium, challengeLink) {
+    var parts = [];
+    if (challengeLink) {
+      try {
+        var u = new URL(challengeLink);
+        REF_KEYS.forEach(function (k) {
+          var v = u.searchParams.get(k);
+          if (v !== null && /^[A-Za-z0-9-]{1,12}$/.test(v)) parts.push(k + "=" + v);
+        });
+      } catch (e) { parts = []; }
+    }
+    if (has(MEDIUMS, medium)) parts.push("utm_source=share", "utm_medium=" + medium);
+    if (!parts.length) return PLAY_URL;
+    return PLAY_URL + "&referrer=" + encodeURIComponent(parts.join("&"));
   }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
@@ -106,6 +156,8 @@
   window.MuzikaShareCore = {
     run: run,
     whatsappUrl: whatsappUrl,
+    channelUrl: channelUrl,
+    hasBridge: function () { return !!bridge(); },
     inviteText: inviteText,
     challengeText: challengeText,
     tagLink: tagLink,
@@ -113,6 +165,21 @@
     PLAY_URL: PLAY_URL,
     WEB_URL: WEB_URL
   };
+
+  // SPEC-growth-sharing CAP-4: a friend who opened a challenge in an Android browser can move to the app. The
+  // store link carries the challenge, so the app opens the same songs on its first launch.
+  (function playInApp() {
+    var a = document.getElementById("playInAppLink");
+    var ch = window.MuzikaChallenge;
+    if (!a) return;
+    var inApp = !!(window.MuzikaAds || window.MuzikaShareNative);
+    var android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent || "");
+    if (inApp || !android || !ch || !ch.isChallenge || ch.role !== "recipient" || !ch.makeLink) { a.hidden = true; return; }
+    var link = ch.makeLink({ seed: ch.seed, lang: ch.lang, pool: ch.linkPool, decade: ch.decade, newMode: ch.newMode, beat: ch.beat, market: ch.market });
+    a.href = playLink(ch.medium || "challenge", link);
+    a.hidden = false;
+    a.addEventListener("click", function () { track("play_in_app_clicked"); });
+  })();
 
   var btn = document.getElementById("shareBtn");
   if (!btn) return;
