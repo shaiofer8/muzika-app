@@ -242,6 +242,11 @@
   function retryCurrent() {
     if (!current || !provider) return;
     track("playback_retry", { state: playState });
+    // Autoplay was blocked but the player is loaded: start it from this tap.
+    if (playState === "retry" && provider.retry && provider.retry()) {
+      setPlayState("loading");
+      return;
+    }
     attempts = 0;
     autoSkips = 0;
     failedInStreak = [];
@@ -615,6 +620,23 @@
     return true;
   }
 
+  // SPEC-growth-markets CAP-10: songs of the day (explicit tap). Same RNG path as a challenge, seed from date + language.
+  function startDailyHere() {
+    var ch = window.MuzikaChallenge;
+    if (!ch || !ch.startDaily || !songsLoaded) return false;
+    ch.startDaily({ pool: challengePool().length });
+    track("daily_started");
+    if (engine) engine.reset();
+    ch.rewind();
+    pendingNext = null;
+    current = null;
+    if (awaitingStart) return true; // first visit: the how-to's play button starts the sequence
+    pickAndPlay();
+    return true;
+  }
+  var dailyBtn = document.getElementById("dailyBtn");
+  if (dailyBtn) dailyBtn.addEventListener("click", startDailyHere);
+
   function exitChallenge() {
     var ch = window.MuzikaChallenge;
     if (!ch || !ch.isChallenge) return;
@@ -680,6 +702,9 @@
       return { pool: challengePool().length, decade: decadeStart, newMode: newMode };
     },
     startChallenge: startChallengeHere,
+    startDaily: startDailyHere,
+    // Songs played in this game (SPEC-growth-sharing decision 1: the card says how many songs were played).
+    getRound: function () { return round; },
     exitChallenge: exitChallenge
   };
 })();

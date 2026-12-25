@@ -93,6 +93,7 @@
 
   <div class="challenge-banner" id="challengeBanner" role="status" hidden></div>
   <button type="button" class="link-btn challenge-exit" id="challengeExitBtn" hidden data-i18n="challengeExit">משחק רגיל</button>
+  <a class="play-in-app" id="playInAppLink" href="https://play.google.com/store/apps/details?id=com.muzikaparty.app" target="_blank" rel="noopener" hidden data-i18n="playInApp">לשחק באפליקציה</a>
 
 
   <div class="modal-overlay" id="langOverlay" hidden>
@@ -103,6 +104,10 @@
       </div>
       <div class="modal-body">
         <div class="lang-grid" id="langGrid"></div>
+        <div class="market-row" id="marketRow" hidden>
+          <label class="modal-label" for="marketSelect" data-i18n="marketLabel">מדינה</label>
+          <select class="match-select" id="marketSelect"></select>
+        </div>
       </div>
     </div>
   </div>
@@ -270,6 +275,9 @@
         <button class="share-btn" id="shareBtn" type="button">
           <span aria-hidden="true">📤</span> <span data-i18n="shareBtn">שתף עם חברים</span>
         </button>
+        <button class="share-btn" id="dailyBtn" type="button">
+          <span aria-hidden="true">📅</span> <span data-i18n="dailyBtn">שירי היום</span>
+        </button>
         <button class="share-btn" id="challengeBtn" type="button">
           <span aria-hidden="true">🎯</span> <span data-i18n="challengeBtn">אתגר חדש לחברים</span>
         </button>
@@ -294,6 +302,7 @@
 
   <script src="i18n.js"></script>
   <script src="analytics.js"></script>
+  <script src="markets.js"></script>
   <script src="challenge.js"></script>
   <script src="musicProvider.js"></script>
   <script src="shuffleEngine.js"></script>
@@ -303,6 +312,8 @@
   <script src="eventPacks.js"></script>
   <script src="sessionStore.js"></script>
   <script src="gameFinale.js"></script>
+  <script src="qr.js"></script>
+  <script src="shareCard.js"></script>
   <script src="score.js"></script>
   <script src="share.js"></script>
   <script src="lang.js"></script>

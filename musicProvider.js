@@ -218,6 +218,23 @@
         if (frameEl) frameEl.title = song.title + " – " + song.artist;
       },
 
+      // Host tap after a blocked autoplay: ask the player that is already loaded to
+      // play (inside the tap, so the browser can count it as a user gesture) instead
+      // of building a new iframe, which hits the same autoplay block again.
+      // Returns the round, or 0 when there is no loaded player (caller rebuilds).
+      retry: function () {
+        if (!frameEl || !frameLoaded || !mounted || isPlaying) return 0;
+        var myRound = round;
+        postCommand(frameEl, "playVideo");
+        clearFallbackTimer();
+        fallbackTimer = setTimeout(function () {
+          fallbackTimer = null;
+          if (myRound !== round || !mounted || isPlaying) return;
+          emit("muzika:playbackStalled", { reason: "no-start" });
+        }, START_TIMEOUT_MS);
+        return myRound;
+      },
+
       pause: function () { postCommand(frameEl, "pauseVideo"); },
       resume: function () { postCommand(frameEl, "playVideo"); },
 

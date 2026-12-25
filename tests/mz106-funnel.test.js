@@ -189,7 +189,7 @@ test("31 distinct share sources not deduped together; honest outcomes kept disti
   const E = makeEnv(); E.A.track("share_clicked", { source: "invite" }); E.A.track("share_clicked", { source: "score" });
   E.A.track("share_native_resolved", { source: "score" }); E.A.track("share_fallback_opened", { source: "invite", method: "whatsapp" });
   assert.strictEqual(E.count("share_clicked"), 2); assert.strictEqual(E.count("share_native_resolved"), 1); assert.strictEqual(E.count("share_fallback_opened"), 1);
-  assert.strictEqual(E.A.eventNames().filter((n) => /completed|delivered|sent/.test(n) && n !== "match_completed").length, 0, "no event may claim share completion/delivery");
+  assert.strictEqual(E.A.eventNames().filter((n) => /completed|delivered|sent/.test(n) && n !== "match_completed" && n !== "challenge_match_completed").length, 0, "no event may claim share completion/delivery");
 });
 test("32 legacy direct song_started track is ignored (no early/duplicate activation)", () => {
   const E = makeEnv(); E.A.track("song_started", { language: "he" }); assert.strictEqual(E.count("song_started"), 0);

@@ -106,7 +106,8 @@ function boot(opts) {
     createElement(tag) {
       const e = makeEl(tag);
       if (tag === "iframe") {
-        e.contentWindow = { postMessage() {} };
+        e.posts = [];
+        e.contentWindow = { postMessage(m) { e.posts.push(m); } };
         iframes.push(e);
       }
       return e;
@@ -232,11 +233,23 @@ check("missing playing event: watchdog fires at exactly the start timeout -> ret
   ok(/^T0_/.test(e.title()), "host still sees song");
 });
 
-check("autoplay blocked: single bounded wait, no repeated rebuild, tap retries with fresh iframe", () => {
+check("autoplay blocked: single bounded wait, no repeated rebuild, tap asks the loaded player to play", () => {
   const e = boot(); e.boot(makeSongs(10)); e.load();
   e.clock.advance(60000); eq(e.state(), "retry"); eq(e.iframes.length, 1, "no auto rebuild loop"); eq(e.clock.pending(), 0);
-  e.els.retryBtn.click(); eq(e.state(), "loading"); eq(e.iframes.length, 2); eq(e.liveIframes(), 1);
-  e.load(); e.playing(); eq(e.state(), "playing");
+  e.els.retryBtn.click(); eq(e.state(), "loading"); eq(e.iframes.length, 1, "same player, no rebuild"); eq(e.liveIframes(), 1);
+  ok(e.last().posts.some((m) => /"func":"playVideo"/.test(m)), "playVideo sent from the tap");
+  e.playing(); eq(e.state(), "playing"); eq(e.clock.pending(), 0);
+});
+
+check("embed plays inline on iOS (playsinline=1)", () => {
+  const e = boot(); e.boot(makeSongs(10));
+  ok(/[?&]playsinline=1(&|$)/.test(e.last().src), "src " + e.last().src);
+});
+
+check("retry with no loaded player rebuilds the iframe", () => {
+  const e = boot(); e.boot(makeSongs(10));
+  e.clock.advance(START_TIMEOUT * 2); eq(e.state(), "retry"); eq(e.iframes.length, 2);
+  e.els.retryBtn.click(); eq(e.state(), "loading"); eq(e.iframes.length, 3); eq(e.liveIframes(), 1);
 });
 
 check("slow init (iframe never loads): one automatic retry, then retry state", () => {
@@ -252,8 +265,8 @@ check("slow init: late load + playing within timeout -> playing, no stall", () =
 
 check("retry that fails again stays in retry (no loop), counted attempts bounded", () => {
   const e = boot(); e.boot(makeSongs(10)); e.load(); e.clock.advance(START_TIMEOUT);
-  for (let i = 0; i < 3; i++) { e.els.retryBtn.click(); e.load(); e.clock.advance(START_TIMEOUT); eq(e.state(), "retry"); }
-  eq(e.iframes.length, 4); eq(e.clock.pending(), 0);
+  for (let i = 0; i < 3; i++) { e.els.retryBtn.click(); e.clock.advance(START_TIMEOUT); eq(e.state(), "retry"); }
+  eq(e.iframes.length, 1); eq(e.clock.pending(), 0);
 });
 
 check("skipping from retry state works and plays a different song", () => {
