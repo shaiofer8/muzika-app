@@ -15,6 +15,7 @@ Shai also found the "Don't show again" button unclear: it does not say that it r
 
 ## Capabilities
 - **CAP-1 Video absorbs the difference.** The page is a full-height column (`100dvh`). Header, song info, Next and the secondary buttons keep their natural size; the video frame takes the space that is left, down to a minimum of about 100 px. Small screens get a smaller video, never a scroll.
+  - *Amended 2026-12-25 by `spec-player-inline-fix` CAP-1:* the video no longer shrinks. It keeps 16:9 at full width, and short screens scroll. A squashed player broke YouTube's embed (taps opened YouTube).
 - **CAP-2 Long titles stay bounded.** Title at most 2 lines and artist at most 1 line (ellipsis). The font size follows the screen height.
 - **CAP-3 Optional pieces drop out on short screens.** The equalizer icon is hidden below 760 px of height; the "if playback doesn't start" hint is hidden below 700 px.
 - **CAP-4 Compact score rows.** Each team is one line: name, −, score, +. The three popup actions sit in one row. Up to 12 teams fit at 360×640 without scrolling inside the popup.

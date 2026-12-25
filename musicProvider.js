@@ -42,10 +42,10 @@
       // enablejsapi=1 מאפשר תקשורת postMessage עם YouTube IFrame API —
       // בלי לטעון את סקריפט ה-API המלא. נדרש כדי לקבל onError / onStateChange.
       return "https://www.youtube.com/embed/" + encodeURIComponent(id) +
-        "?autoplay=1&rel=0&enablejsapi=1";
+        "?autoplay=1&playsinline=1&rel=0&enablejsapi=1";
     }
     return "https://www.youtube.com/embed/videoseries?listType=search&list=" +
-      encodeURIComponent(searchQuery(song)) + "&autoplay=1&rel=0";
+      encodeURIComponent(searchQuery(song)) + "&autoplay=1&playsinline=1&rel=0";
   }
 
   function postCommand(iframe, func) {
@@ -199,6 +199,23 @@
 
       updateTitle: function (song) {
         if (frameEl) frameEl.title = song.title + " – " + song.artist;
+      },
+
+      // Host tap after a blocked autoplay: ask the player that is already loaded to
+      // play (inside the tap, so the browser can count it as a user gesture) instead
+      // of building a new iframe, which hits the same autoplay block again.
+      // Returns the round, or 0 when there is no loaded player (caller rebuilds).
+      retry: function () {
+        if (!frameEl || !frameLoaded || !mounted || isPlaying) return 0;
+        var myRound = round;
+        postCommand(frameEl, "playVideo");
+        clearFallbackTimer();
+        fallbackTimer = setTimeout(function () {
+          fallbackTimer = null;
+          if (myRound !== round || !mounted || isPlaying) return;
+          emit("muzika:playbackStalled", { reason: "no-start" });
+        }, START_TIMEOUT_MS);
+        return myRound;
       },
 
       pause: function () { postCommand(frameEl, "pauseVideo"); },

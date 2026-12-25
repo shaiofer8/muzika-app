@@ -205,6 +205,11 @@
   function retryCurrent() {
     if (!current || !provider) return;
     track("playback_retry", { state: playState });
+    // Autoplay was blocked but the player is loaded: start it from this tap.
+    if (playState === "retry" && provider.retry && provider.retry()) {
+      setPlayState("loading");
+      return;
+    }
     attempts = 0;
     autoSkips = 0;
     failedInStreak = [];
