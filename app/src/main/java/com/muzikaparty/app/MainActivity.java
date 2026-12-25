@@ -31,6 +31,22 @@ import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
 import android.webkit.JavascriptInterface;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import androidx.core.content.FileProvider;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import com.android.installreferrer.api.InstallReferrerClient;
+import com.android.installreferrer.api.InstallReferrerStateListener;
+import com.android.installreferrer.api.ReferrerDetails;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Collections;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
 
@@ -38,6 +54,12 @@ public class MainActivity extends Activity {
     private AdView mAdView;
     private FrameLayout adHolder;
     private ConsentInformation consentInfo;
+    private String ownHost;
+    private boolean firstLoadDone = false;
+    private static final String PREFS = "muzika";
+    private static final String REFERRER_DONE = "install_referrer_done";
+    private static final int MAX_IMAGE_BASE64 = 8 * 1024 * 1024;
+    private static final int MAX_TEXT = 2000;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -91,7 +113,8 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new AdBridge(), "MuzikaAds");
 
-        final String ownHost = getString(R.string.hostName);
+        ownHost = getString(R.string.hostName);
+        installShareBridge();
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -139,7 +162,122 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.loadUrl(getString(R.string.launchUrl));
+        startFirstLoad(getIntent());
+    }
+
+    // ---- SPEC-growth-sharing CAP-3/CAP-4: which address opens first ----
+    // 1. a challenge link that opened the app; 2. on the very first launch only, the Play Install Referrer
+    // (a challenge that survived the install), waited for at most 1.5 s; 3. the normal start address.
+    private void startFirstLoad(Intent intent) {
+        String fromLink = incomingLink(intent);
+        if (fromLink != null) { loadOnce(fromLink); return; }
+        final SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean(REFERRER_DONE, false)) { loadOnce(getString(R.string.launchUrl)); return; }
+        final Handler main = new Handler(Looper.getMainLooper());
+        main.postDelayed(() -> loadOnce(getString(R.string.launchUrl)), 1500);
+        final InstallReferrerClient client;
+        try {
+            client = InstallReferrerClient.newBuilder(this).build();
+        } catch (RuntimeException e) {
+            prefs.edit().putBoolean(REFERRER_DONE, true).apply();
+            loadOnce(getString(R.string.launchUrl));
+            return;
+        }
+        client.startConnection(new InstallReferrerStateListener() {
+            @Override
+            public void onInstallReferrerSetupFinished(int code) {
+                String target = null;
+                if (code == InstallReferrerClient.InstallReferrerResponse.OK) {
+                    try {
+                        ReferrerDetails details = client.getInstallReferrer();
+                        target = LinkGate.fromReferrer(details.getInstallReferrer(), ownHost);
+                    } catch (Exception e) { target = null; }
+                }
+                // Read once per install: a later launch never reopens the same challenge.
+                if (code != InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE) {
+                    prefs.edit().putBoolean(REFERRER_DONE, true).apply();
+                }
+                try { client.endConnection(); } catch (Exception e) { /* ignore */ }
+                final String url = target != null ? target : getString(R.string.launchUrl);
+                main.post(() -> loadOnce(url));
+            }
+
+            @Override
+            public void onInstallReferrerServiceDisconnected() { /* the timeout above loads the start address */ }
+        });
+    }
+
+    private void loadOnce(String url) {
+        if (firstLoadDone || webView == null) return;
+        firstLoadDone = true;
+        webView.loadUrl(url);
+    }
+
+    private String incomingLink(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return null;
+        return LinkGate.fromIncoming(intent.getData().toString(), ownHost);
+    }
+
+    // A challenge link while the app is already open (singleTask): load it in the running WebView.
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String url = incomingLink(intent);
+        if (url != null && webView != null) {
+            firstLoadDone = true;
+            webView.loadUrl(url);
+        }
+    }
+
+    // ---- SPEC-growth-sharing CAP-1: native share sheet with the result card ----
+    // Registered only for https://<own host>, so neither the YouTube frame nor any other page can reach it.
+    // The page posts JSON {type:"share", text, image(base64 PNG, optional)}; nothing is sent by the app itself.
+    private void installShareBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return; // web falls back to copy
+        WebViewCompat.addWebMessageListener(webView, "MuzikaShareNative",
+                Collections.singleton("https://" + ownHost),
+                (WebView view, WebMessageCompat message, Uri sourceOrigin, boolean isMainFrame, JavaScriptReplyProxy reply) -> {
+                    if (!isMainFrame || sourceOrigin == null || !ownHost.equalsIgnoreCase(sourceOrigin.getHost())) return;
+                    String data = message.getData();
+                    if (data == null || data.length() > MAX_IMAGE_BASE64 + MAX_TEXT + 200) return;
+                    try {
+                        JSONObject o = new JSONObject(data);
+                        if (!"share".equals(o.optString("type"))) return;
+                        String text = o.optString("text", "");
+                        if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
+                        shareCard(text, o.optString("image", ""));
+                    } catch (Exception e) { /* malformed message: ignored */ }
+                });
+    }
+
+    private void shareCard(String text, String imageBase64) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        Uri image = null;
+        if (imageBase64 != null && !imageBase64.isEmpty() && imageBase64.length() <= MAX_IMAGE_BASE64) {
+            try {
+                byte[] png = Base64.decode(imageBase64, Base64.DEFAULT);
+                boolean isPng = png.length > 8 && (png[0] & 0xFF) == 0x89 && png[1] == 'P' && png[2] == 'N' && png[3] == 'G';
+                if (isPng) {
+                    File dir = new File(getCacheDir(), "shared");
+                    if (!dir.exists()) dir.mkdirs();
+                    File file = new File(dir, "muzika-score.png");
+                    try (FileOutputStream out = new FileOutputStream(file)) { out.write(png); }
+                    image = FileProvider.getUriForFile(this, getPackageName() + ".share", file);
+                }
+            } catch (Exception e) { image = null; }
+        }
+        if (image != null) {
+            send.setType("image/png");
+            send.putExtra(Intent.EXTRA_STREAM, image);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else {
+            send.setType("text/plain");
+        }
+        try {
+            startActivity(Intent.createChooser(send, null));
+        } catch (android.content.ActivityNotFoundException e) { /* no app can share: nothing sensible to do */ }
     }
 
     private void openExternally(Uri uri) {
