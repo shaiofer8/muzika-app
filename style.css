@@ -2077,3 +2077,85 @@ body {
 .market-row { display: flex; align-items: center; gap: 10px; margin-block-start: 14px; }
 .market-row[hidden] { display: none; }
 .mzf-root > .mz-card-preview { display: block; margin: 12px auto; }
+
+/* ===== spec-player-controls CAP-4: five actions in two rows, compact host tip, nothing scrolls ===== */
+@media (max-height: 960px) {
+  .secondary-actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .secondary-actions > * {
+    grid-column: span 3;
+  }
+
+  .secondary-actions > .share-btn {
+    grid-column: span 2;
+    padding: 4px;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  /* Labels fill the narrow cells; the challenge label carries its own icon. */
+  .secondary-actions > .share-btn > [aria-hidden] {
+    display: none;
+  }
+
+  .role-tip {
+    align-items: center;
+    margin: 0;
+    padding: 4px 10px;
+  }
+
+  .role-tip-text {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+}
+
+/* While the first-visit tip is open it takes the place of the extra actions. */
+@media (max-height: 960px) {
+  .role-tip:not([hidden]) ~ .controls > .secondary-actions {
+    display: none;
+  }
+}
+
+/* Small phones: the player keeps 200 px, so the fixed page heading (visually) and the second title line give way. */
+@media (max-height: 770px) {
+  .masthead h1 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .track-info .title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+@media (max-height: 680px) {
+  body {
+    padding-block-start: max(4px, env(safe-area-inset-top));
+    padding-block-end: max(4px, env(safe-area-inset-bottom));
+  }
+
+  .now-row,
+  .screen-short .now-row {
+    padding-block-start: 20px;
+  }
+
+  .shuffle-btn,
+  .pause-btn {
+    min-block-size: 46px;
+  }
+
+  .sleeve,
+  .screen-short .sleeve {
+    gap: 4px;
+    padding-block: 4px;
+  }
+}

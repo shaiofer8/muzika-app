@@ -17,7 +17,8 @@ Local measurements of the live code:
 ## Capabilities
 - **CAP-1 Own play/pause button** next to "Next", at least 52 px, no extra screen height. It never leaves the app.
 - **CAP-2 Real playback state.** The provider reads the state from `infoDelivery` / `initialDelivery` as well as `onStateChange`, once per change. Pausing emits `muzika:paused`; timed modes stop counting while paused.
-- **CAP-3 Larger video.** On screens at least 780 px tall the player is at least 200 px tall (164 px from 740 px). Up to 960 px the equalizer icon and the "press play inside the player" hint are hidden and the four small actions use two columns; artist and year share a line, and the round badge moves to the card corner.
+- **CAP-3 Larger video.** The player is at least 200 px tall on every phone (fix/ios-player). Up to 960 px the equalizer icon and the "press play inside the player" hint are hidden; artist and year share a line, and the round badge moves to the card corner.
+- **CAP-4 Everything fits without scrolling** (Shai, iPhone screenshot, 2026-12-25), also after "Songs of the day" was added. Up to 960 px the five small actions use two rows: share, daily and challenge as text, then remove-song and YouTube. The host tip is compact and takes the place of the small actions until it is closed. Up to 770 px the page heading is hidden visually and the song title keeps one line. Checked by `tests/mz311-fit-screen.test.js` (10 sizes, 6 languages, with and without the tip).
 
 ## Constraints
 - No overlay on the player and no blocking of its own controls or links (YouTube terms).
@@ -25,7 +26,6 @@ Local measurements of the live code:
 - Pushing to `main` is a live deploy and needs Shai's approval.
 
 ## Non-goals
-- A 200 px player on screens shorter than 780 px (SPEC-main-screen-fit forbids scrolling there). CAP-1 covers them.
 - Arabic wording for the button's screen-reader label: English is used until the owner supplies one.
 
 ## Verification

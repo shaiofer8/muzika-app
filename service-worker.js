@@ -6,7 +6,7 @@
 // (4) only same-origin GETs for the shell and songs/<lang>.js are handled - media,
 // analytics, ranges and any other cross-origin traffic go straight to the network.
 const CACHE_PREFIX = "muzika-app-";
-const CACHE_NAME = "muzika-app-v54"; // the single shell-version reference (must start with CACHE_PREFIX)
+const CACHE_NAME = "muzika-app-v55"; // the single shell-version reference (must start with CACHE_PREFIX)
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -134,7 +134,7 @@ const TELE_STORE = "outcomes";
 const TELE_PENDING = "claimed"; // batches handed to a page, kept until that page acknowledges them
 const TELE_CLAIM_MS = 60000;   // an unacknowledged batch returns to the queue after this
 const TELE_MAX = 50;
-const SW_TOKEN = CACHE_NAME.slice(CACHE_PREFIX.length); // e.g. "v52"
+const SW_TOKEN = CACHE_NAME.slice(CACHE_PREFIX.length); // e.g. "v55"
 function teleDb() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined" || !indexedDB) { reject(new Error("no indexedDB")); return; }
