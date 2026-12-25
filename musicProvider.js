@@ -39,13 +39,14 @@
   function embedSrc(song) {
     var id = trackId(song);
     if (id) {
+      // playsinline=1: on iPhone the video plays inside the page, not in the full-screen player.
       // enablejsapi=1 מאפשר תקשורת postMessage עם YouTube IFrame API —
       // בלי לטעון את סקריפט ה-API המלא. נדרש כדי לקבל onError / onStateChange.
       return "https://www.youtube.com/embed/" + encodeURIComponent(id) +
-        "?autoplay=1&rel=0&enablejsapi=1";
+        "?autoplay=1&playsinline=1&rel=0&enablejsapi=1";
     }
     return "https://www.youtube.com/embed/videoseries?listType=search&list=" +
-      encodeURIComponent(searchQuery(song)) + "&autoplay=1&rel=0";
+      encodeURIComponent(searchQuery(song)) + "&autoplay=1&playsinline=1&rel=0";
   }
 
   function postCommand(iframe, func) {

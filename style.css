@@ -2054,3 +2054,12 @@ body {
     min-block-size: 200px;
   }
 }
+
+/* ===== fix/ios-player: YouTube needs at least 200 px for its own controls.
+   Below that, a tap lands on its title or logo and opens the YouTube app (seen on iPhone, Dec 25). ===== */
+.video-frame,
+.sleeve .video-frame,
+.screen-short .sleeve .video-frame,
+.screen-regular .sleeve .video-frame {
+  min-block-size: 200px;
+}
