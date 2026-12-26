@@ -1,6 +1,6 @@
 // shareCard.js — SPEC-growth-sharing CAP-2 / SPEC-growth-markets: the result card and its share message.
 // Pure model + canvas drawing. Team game, not a 5/5 quiz: the card shows the winning score and how many songs
-// were played (decision 1). Typed team names appear only when the host switches them on (decision 4).
+// were played (decision 1). Layout after the v4.0 mockup (section 7.1), adapted to the team game. Typed team names appear only when the host switches them on (decision 4).
 // Never a song title, an artist, or an unmeasured claim. Works in the browser (window.MuzikaShareCard) and Node.
 (function (root) {
   "use strict";
@@ -39,6 +39,12 @@
     else headline = fmt(t("cardWon"), { winner: winners[0].label, score: top });
     var songs = Math.max(0, Math.floor(Number(opts.songs) || 0));
     var kind = opts.kind === "challenge" || opts.kind === "daily" ? opts.kind : "plain";
+    // The gold line: songs played, and on a challenge or the daily songs the score to beat (the mockup's hook,
+    // as a team score instead of "4/5").
+    var parts = [];
+    if (kind !== "plain" && top > 0 && rows.length) parts.push(fmt(t("challengeBeat"), { b: top }).replace(/[.\u3002\u06d4]\s*$/, ""));
+    if (songs > 0) parts.push(fmt(t("cardSongs"), { songs: songs }));
+    var sub = parts.join(" · ");
     var appName = t("title");
     var lead = kind === "challenge" ? fmt(t("shareScoreChallenge"), { appName: appName, score: top })
       : kind === "daily" ? fmt(t("shareScoreDaily"), { appName: appName, score: top })
@@ -47,8 +53,9 @@
     var link = typeof opts.link === "string" ? opts.link : "";
     return {
       lang: opts.lang || "he", dir: RTL[opts.lang] ? "rtl" : "ltr", kind: kind, appName: appName,
-      headline: headline, sub: songs > 0 ? fmt(t("cardSongs"), { songs: songs }) : "",
+      headline: headline, sub: sub,
       rows: sorted.slice(0, 4).map(function (r) { return { label: r.label, score: r.score, win: r.score === top && top > 0 }; }),
+      caption: link ? t("qrCaption") : "",
       top: top, songs: songs, link: link, linkText: link.replace(/^https?:\/\//, "").replace(/[?#].*$/, "").replace(/\/$/, ""),
       // Message body: the lead, then the link on its own line (WhatsApp may drop text next to an image, so the
       // link is also inside the picture).
@@ -56,11 +63,31 @@
     };
   }
 
+  // Script coverage for every interface language: Rubik (Hebrew, Latin, Cyrillic) first, Noto for the rest.
+  var FONT = '"Rubik", "Noto Sans", "Noto Sans Arabic", "Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Devanagari", sans-serif';
+
   function fitFont(ctx, text, weight, size, maxW, min) {
     var s = size;
-    ctx.font = weight + " " + s + "px sans-serif";
-    while (s > min && ctx.measureText(text).width > maxW) { s -= 4; ctx.font = weight + " " + s + "px sans-serif"; }
+    ctx.font = weight + " " + s + "px " + FONT;
+    while (s > min && ctx.measureText(text).width > maxW) { s -= 2; ctx.font = weight + " " + s + "px " + FONT; }
     return s;
+  }
+
+  // Rounded rectangle path (only moveTo/lineTo/quadraticCurveTo, so it runs on every canvas).
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function circle(ctx, cx, cy, r) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
   }
 
   function trophy(ctx, cx, cy, k) {
@@ -82,6 +109,7 @@
     ctx.quadraticCurveTo(-90, 40, -90, -100);
     ctx.fill();
     ctx.fillRect(-14, 56, 28, 40); // stem
+    ctx.fillStyle = "#8a5a12";
     ctx.fillRect(-60, 96, 120, 26); // base
     ctx.fillStyle = "rgba(255,255,255,0.55)"; // star
     ctx.beginPath();
@@ -93,77 +121,93 @@
     ctx.restore();
   }
 
-  function confetti(ctx) {
-    var colors = [GOLD, "#ff4fa3", "#6ee7ff", "#b388ff", "#ffffff"];
-    var x = 97, y = 31;
-    for (var i = 0; i < 46; i++) {
-      x = (x * 73 + 151) % W; y = (y * 37 + 89) % 380; // deterministic scatter above the title
-      if (x > 330 && x < 750 && y > 70) continue; // keep the trophy clear
-      ctx.save();
-      ctx.translate(x, y + 20);
-      ctx.rotate((i * 47 % 180) * Math.PI / 180);
-      ctx.fillStyle = colors[i % colors.length];
-      ctx.globalAlpha = 0.75;
-      ctx.fillRect(-9, -4, 18, 8);
-      ctx.restore();
-    }
-  }
-
-  // Draws the card on a 1080x1350 canvas context. qr: an encoded MuzikaQR code (optional).
+  // Draws the card on a 1080x1350 canvas context, after the v4.0 mockup (section 7.1), as a team game:
+  // trophy, game name, the result line, a gold line, one white row per team, then the link printed inside
+  // the picture (WhatsApp can drop the text next to an image) with the QR and its caption.
+  // No "share" button is drawn: a button in a picture cannot be tapped. qr: an encoded MuzikaQR code (optional).
   function draw(ctx, m, qr) {
-    var bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#3a1a8a");
-    bg.addColorStop(0.55, "#22105a");
-    bg.addColorStop(1, "#0d0726");
+    var rtl = m.dir === "rtl";
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#1e0c45");
+    bg.addColorStop(1, "#4b1a8c");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
-    var glow = ctx.createRadialGradient(540, 250, 20, 540, 250, 420);
-    glow.addColorStop(0, "rgba(255,210,74,0.35)");
-    glow.addColorStop(1, "rgba(255,210,74,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, 700);
-    confetti(ctx);
-    trophy(ctx, 540, 250, 1.25);
+    ctx.fillStyle = "rgba(196,54,132,0.32)"; // magenta circles of the mockup
+    circle(ctx, W - 40, 30, 300); ctx.fill();
+    circle(ctx, 20, H - 40, 260); ctx.fill();
+
+    ctx.strokeStyle = GOLD; // gold frame
+    ctx.lineWidth = 6;
+    roundRect(ctx, 26, 26, W - 52, H - 52, 44);
+    ctx.stroke();
+
+    trophy(ctx, 540, 120, 0.62);
+
     try { ctx.direction = m.dir; } catch (e) { /* older canvas */ }
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = SOFT;
-    fitFont(ctx, m.appName, "600", 52, 940, 28);
-    ctx.fillText(m.appName, 540, 480);
-    ctx.fillStyle = GOLD;
-    fitFont(ctx, m.headline, "bold", 76, 960, 36);
-    ctx.fillText(m.headline, 540, 575);
+    ctx.fillStyle = INK;
+    fitFont(ctx, m.appName, "800", 80, 900, 40);
+    ctx.fillText(m.appName, 540, 268);
+    fitFont(ctx, m.headline, "700", 52, 900, 30);
+    ctx.fillText(m.headline, 540, 345);
     if (m.sub) {
-      ctx.fillStyle = INK;
-      ctx.font = "500 42px sans-serif";
-      ctx.fillText(m.sub, 540, 640);
+      ctx.fillStyle = GOLD;
+      fitFont(ctx, m.sub, "700", 48, 900, 28);
+      ctx.fillText(m.sub, 540, 405);
     }
-    var rowTop = 690;
+
+    // One white row per team (the mockup's song rows), centred in the space above the link block.
+    var n = m.rows.length, rowH = n <= 2 ? 128 : 100, gap = n <= 2 ? 24 : 14;
+    var y0 = 440 + Math.max(0, 470 - (n * rowH + (n - 1) * gap)) / 2;
     m.rows.forEach(function (r, i) {
-      var y = rowTop + i * 92;
-      ctx.fillStyle = r.win ? "rgba(255,210,74,0.18)" : "rgba(255,255,255,0.08)";
-      ctx.fillRect(140, y, 800, 76);
-      var nameX = m.dir === "rtl" ? 900 : 180, scoreX = m.dir === "rtl" ? 180 : 900;
-      ctx.textAlign = m.dir === "rtl" ? "right" : "left";
-      ctx.fillStyle = INK;
-      fitFont(ctx, r.label, "600", 44, 560, 24);
-      ctx.fillText(r.label, nameX, y + 53);
-      ctx.textAlign = m.dir === "rtl" ? "left" : "right";
-      ctx.fillStyle = r.win ? GOLD : SOFT;
-      ctx.font = "bold 52px sans-serif";
-      ctx.fillText(String(r.score), scoreX, y + 56);
+      var y = y0 + i * (rowH + gap);
+      ctx.fillStyle = "#ffffff";
+      roundRect(ctx, 72, y, W - 144, rowH, 26);
+      ctx.fill();
+      ctx.strokeStyle = r.win ? GOLD : "#d9a400";
+      ctx.lineWidth = r.win ? 5 : 2;
+      ctx.stroke();
+      var badgeX = rtl ? 72 + 64 : W - 72 - 64, cy = y + rowH / 2, big = rowH > 110;
+      ctx.fillStyle = r.win ? GOLD : "#3b1a7a"; // score badge, where the mockup has its check mark
+      circle(ctx, badgeX, cy, big ? 44 : 36); ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = r.win ? "#1e0c45" : "#ffffff";
+      var sz = fitFont(ctx, String(r.score), "800", big ? 48 : 40, big ? 74 : 60, 22);
+      ctx.fillText(String(r.score), badgeX, cy + sz * 0.36);
+      ctx.textAlign = rtl ? "right" : "left";
+      ctx.fillStyle = "#1e0c45";
+      var ls = fitFont(ctx, r.label, "700", big ? 54 : 46, 680, 24);
+      ctx.fillText(r.label, rtl ? W - 72 - 40 : 72 + 40, cy + ls * 0.36);
     });
+
+    // Link block: QR on a white plate, the link in a dark pill with a gold edge, the caption under it.
     ctx.textAlign = "center";
     if (qr && root && root.MuzikaQR) {
-      var px = Math.max(4, Math.floor(230 / (qr.size + 8)));
+      var px = Math.max(3, Math.floor(196 / (qr.size + 8)));
       var full = (qr.size + 8) * px;
-      root.MuzikaQR.draw(ctx, qr, 540 - full / 2, 1065 - (full - 230) / 2 - 10, px, { dark: "#12082e", light: "#ffffff" });
+      ctx.fillStyle = "#ffffff";
+      roundRect(ctx, 540 - full / 2 - 10, 940, full + 20, full + 20, 18);
+      ctx.fill();
+      root.MuzikaQR.draw(ctx, qr, 540 - full / 2, 950, px, { dark: "#1e0c45", light: "#ffffff" });
     }
     if (m.linkText) {
+      ctx.fillStyle = "#1a0838";
+      roundRect(ctx, 150, 1172, W - 300, 74, 37);
+      ctx.fill();
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 3;
+      ctx.stroke();
       try { ctx.direction = "ltr"; } catch (e) { /* older canvas */ }
       ctx.fillStyle = INK;
-      fitFont(ctx, m.linkText, "600", 40, 960, 24);
-      ctx.fillText(m.linkText, 540, H - 36);
+      fitFont(ctx, m.linkText, "700", 44, W - 360, 24);
+      ctx.fillText(m.linkText, 540, 1224);
+      try { ctx.direction = m.dir; } catch (e) { /* older canvas */ }
+    }
+    if (m.caption) {
+      ctx.fillStyle = SOFT;
+      fitFont(ctx, m.caption, "500", 34, 880, 20);
+      ctx.fillText(m.caption, 540, 1292);
     }
   }
 
