@@ -53,7 +53,7 @@ android {
         // Meta App Events (install tracking for Meta app ads).
         // Kept outside the repo: C:/Users/shaio/secrets/meta/muzika-app.json.
         // The cloud build (GitHub Actions) passes the same file's path in MUZIKA_META_JSON.
-        def metaFile = file(System.getenv("MUZIKA_META_JSON") ?: "C:/Users/shaio/secrets/meta/muzika-app.json")
+        def metaFile = new File(System.getenv("MUZIKA_META_JSON") ?: "C:/Users/shaio/secrets/meta/muzika-app.json")
         def meta = metaFile.exists() ? new groovy.json.JsonSlurper().parse(metaFile) : [app_id: "", client_token: ""]
         resValue "string", "facebook_app_id", meta.app_id
         resValue "string", "facebook_client_token", meta.client_token
