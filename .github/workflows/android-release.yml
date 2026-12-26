@@ -15,9 +15,6 @@ on:
   push:
     branches:
       - main
-      # Temporary: lets the first run happen before this file is on main.
-      # Remove this line before merging.
-      - ci/android-cloud-build
     paths:
       - "app/**"
       - "build.gradle"

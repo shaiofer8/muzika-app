@@ -6,7 +6,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 2026-12-18 (Claude Code)
 
 ## Active tasks
-- Cloud Android build (branch `ci/android-cloud-build`, spec `_bmad-output/specs/spec-ci-android-build`): GitHub Actions builds and signs the release AAB from repo secrets. Waits for the owner to set the secrets, a green signed run, and his merge approval. Remove the temporary branch trigger before merge.
+- Cloud Android build (branch `ci/android-cloud-build`, spec `_bmad-output/specs/spec-ci-android-build`): GitHub Actions builds and signs the release AAB from repo secrets. Secrets set 2026-12-26 (no Meta secret, so cloud builds have Meta install tracking off). First signed run green 2026-12-26: v15, jar verified, upload cert 8F:0A…5F:01. Waits for the owner's merge approval.
 - Player fix (branch `fix/player-inline-size`, spec `_bmad-output/specs/spec-player-inline-fix`): 16:9 player that never shrinks, `playsinline=1`, Retry sends playVideo to the loaded player. Waits for the owner's merge approval. Not checked on a device.
 - Android blank-screen fix (PR #28, branch `claude/mz-cache-recovery-v48`, service worker `muzika-app-v49`): hardened after an independent review and real-browser tests. Ready for merge; waits for the owner's explicit approval of the exact head SHA. PR #27 is superseded and must not be merged. Spec: `_bmad-output/specs/spec-offline-shell-recovery`.
 - Rollback: `git revert -m 1 <merge-sha>` on `main` restores `muzika-app-v46`.
