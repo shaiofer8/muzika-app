@@ -1,0 +1,612 @@
+/* theme.css — SPEC-gameshow-look.
+   The look of the game lives here, on top of style.css (layout and sizing) and gameFinale.css.
+   CAP-1: every colour, the display font, radii and button depth are --mz-* tokens. Components below use
+   tokens only, so a later theme ("ערכה": party stage, clean vinyl) is one block that redefines the tokens:
+     :root[data-theme="party"] { --mz-stage: …; --mz-gold: …; … }
+   CAP-2: the default theme is the TV game show (navy stage, gold, white host card).
+   Rules are prefixed with :root so they win over style.css's screen-size variants without !important. */
+
+:root,
+:root[data-theme="gameshow"] {
+  --mz-stage: #0f2a78;
+  --mz-stage-deep: #0a1d55;
+  --mz-stage-night: #071644;
+  --mz-stage-raised: #17388f;
+  --mz-stage-hover: #1e44a6;
+  --mz-stage-line: #3b5bb8;
+  --mz-spot: #1c3f9f;
+  --mz-gold: #ffc529;
+  --mz-gold-soft: #ffe08a;
+  --mz-gold-edge: #b8860b;
+  --mz-ink: #0f2a78;
+  --mz-paper: #ffffff;
+  --mz-paper-soft: #e6ebf8;
+  --mz-paper-edge: #9aa8d6;
+  --mz-paper-ink-soft: #2a4290;
+  --mz-text: #ffffff;
+  --mz-muted: #c7d0ee;
+  --mz-focus: #7fe3ff;
+  --mz-team-1: var(--mz-gold);
+  --mz-team-2: var(--mz-paper);
+  --mz-team-3: #7fe3ff;
+  --mz-danger: #ffb5c8;
+  --mz-danger-bg: #4a1e3a;
+  --mz-font-display: "Secular One", "Rubik", "Noto Sans", "Noto Sans Arabic", "Noto Sans SC",
+    "Noto Sans Devanagari", "Noto Sans JP", "Noto Sans KR", "Arial Hebrew", Arial, sans-serif;
+  --mz-radius: 20px;
+  --mz-radius-small: 12px;
+  --mz-depth: 5px;
+
+  /* style.css variables follow the theme */
+  --bg: var(--mz-stage-night);
+  --surface: var(--mz-stage-deep);
+  --glass: var(--mz-stage-deep);
+  --surface-raised: var(--mz-stage-raised);
+  --surface-hover: var(--mz-stage-hover);
+  --text: var(--mz-text);
+  --text-muted: var(--mz-muted);
+  --muted: var(--mz-muted);
+  --border: var(--mz-stage-line);
+  --border-soft: var(--mz-stage-raised);
+  --accent-a: var(--mz-gold);
+  --accent-b: var(--mz-gold);
+  --accent-c: var(--mz-gold-soft);
+  --on-accent: var(--mz-ink);
+  --danger: var(--mz-danger);
+  --danger-bg: var(--mz-danger-bg);
+  --focus: var(--mz-focus);
+  --video-bg: #000000;
+  --overlay: rgba(4, 12, 40, 0.86);
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --glow-c: transparent;
+  --accent-wash: rgba(255, 197, 41, 0.14);
+  --gradient: linear-gradient(var(--mz-gold), var(--mz-gold));
+  --radius: var(--mz-radius);
+  --radius-small: var(--mz-radius-small);
+}
+
+/* ---------- Stage ---------- */
+:root,
+:root body {
+  background: var(--mz-stage-night);
+}
+
+:root body {
+  background-image: radial-gradient(120% 55% at 50% 0%, var(--mz-spot) 0%, var(--mz-stage-night) 70%);
+  background-attachment: fixed;
+}
+
+:root .bg-glow {
+  display: none;
+}
+
+/* ---------- Masthead ---------- */
+:root .masthead h1 {
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+  color: var(--mz-gold);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+  letter-spacing: 0;
+}
+
+:root .kicker {
+  color: var(--mz-muted);
+}
+
+:root .kicker-dot {
+  background: var(--mz-gold);
+  box-shadow: none;
+}
+
+:root .score-fab {
+  border: 0;
+  background: var(--mz-gold);
+  color: var(--mz-ink);
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--mz-gold-edge);
+}
+
+:root .masthead-settings {
+  opacity: 1;
+}
+
+:root .masthead-settings .lang-btn,
+:root .masthead-settings .new-btn,
+:root .decade-filter select {
+  border: 2px solid var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+  color: var(--mz-text);
+}
+
+:root .new-btn[aria-pressed="true"],
+:root .new-btn.active,
+:root .lang-option.active {
+  border-color: var(--mz-gold);
+  background: var(--mz-stage-raised);
+  box-shadow: inset 0 0 0 1px var(--mz-gold);
+}
+
+:root .lang-caret {
+  color: var(--mz-gold);
+}
+
+/* ---------- Game panel ---------- */
+:root .sleeve {
+  border: 2px solid var(--mz-stage-line);
+  background: var(--mz-stage);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+}
+
+:root .sleeve::before {
+  inset-block-start: -2px;
+  inset-inline: 30%;
+  block-size: 4px;
+  background: var(--mz-gold);
+}
+
+:root .sleeve > .round-badge {
+  background: var(--mz-gold);
+  color: var(--mz-ink);
+}
+
+:root .visualizer {
+  border-color: var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+}
+
+:root .visualizer .bar {
+  background: var(--mz-gold);
+}
+
+/* Host card: the answer, which only the host sees */
+:root .reveal-state {
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--mz-paper);
+  color: var(--mz-ink);
+  box-shadow: 0 4px 0 var(--mz-paper-edge);
+}
+
+:root .track-info .title {
+  color: var(--mz-ink);
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+}
+
+:root .track-info .artist {
+  color: var(--mz-paper-ink-soft);
+  font-weight: 500;
+}
+
+:root .track-info .year {
+  border: 0;
+  background: var(--mz-paper-soft);
+  color: var(--mz-ink);
+  font-weight: 700;
+}
+
+:root .video-frame {
+  border: 3px solid var(--mz-paper);
+  border-radius: 14px;
+  background: #000000;
+}
+
+:root .hint {
+  color: var(--mz-muted);
+}
+
+/* Playback status. When autoplay is blocked the host has to tap ▶: say it like a cue card. */
+:root .play-status {
+  border: 1px solid var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+  color: var(--mz-text);
+}
+
+:root .play-status[data-state="retry"] {
+  border-color: var(--mz-gold);
+  background: var(--mz-gold);
+  color: var(--mz-ink);
+}
+
+:root .play-status[data-state="unavailable"],
+:root .play-status[data-state="offline"] {
+  border-color: var(--mz-gold-soft);
+}
+
+:root .role-tip,
+:root .mode-status,
+:root .resume-banner {
+  background: var(--mz-stage-raised);
+  color: var(--mz-text);
+}
+
+/* ---------- Scoreboard (team bar) ---------- */
+:root .team-bar {
+  gap: 4px;
+  padding: 4px;
+  border: 3px solid var(--mz-gold);
+  border-radius: 16px;
+  background: var(--mz-stage-deep);
+}
+
+:root .team-chip {
+  border: 0;
+  border-radius: 12px;
+  background: var(--mz-stage);
+}
+
+:root .team-chip--0 { --team-color: var(--mz-team-1); }
+:root .team-chip--1 { --team-color: var(--mz-team-2); }
+:root .team-chip--2 { --team-color: var(--mz-team-3); }
+
+:root .team-chip-name {
+  color: var(--mz-text);
+  font-weight: 700;
+}
+
+:root .team-chip-score {
+  color: var(--team-color);
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+}
+
+:root .team-bar--2 .team-chip-score {
+  font-size: 1.5rem;
+}
+
+:root .team-bar--3 .team-chip-score {
+  font-size: 1.25rem;
+}
+
+:root .team-chip-plus {
+  border-radius: 10px;
+  background: var(--team-color);
+  color: var(--mz-ink);
+  font-weight: 800;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22);
+}
+
+:root .team-vs {
+  color: var(--mz-gold);
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+:root .team-bar-more {
+  border: 2px solid var(--mz-stage-line);
+  background: var(--mz-stage);
+}
+
+:root .match-btn {
+  border-color: var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+}
+
+:root .match-btn--primary {
+  border-color: var(--mz-gold);
+  background: var(--mz-gold);
+  color: var(--mz-ink);
+}
+
+:root .match-fill {
+  background: var(--mz-gold);
+}
+
+/* ---------- Buttons ---------- */
+:root .shuffle-btn,
+:root .primary-btn {
+  border: 0;
+  background: var(--mz-gold);
+  color: var(--mz-ink);
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+  box-shadow: 0 var(--mz-depth) 0 var(--mz-gold-edge);
+}
+
+:root .shuffle-btn:not(:disabled):active,
+:root .primary-btn:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--mz-gold-edge);
+}
+
+:root .retry-btn,
+:root .pause-btn {
+  border: 0;
+  background: var(--mz-paper);
+  color: var(--mz-ink);
+  box-shadow: 0 var(--mz-depth) 0 var(--mz-paper-edge);
+}
+
+:root .retry-btn:not(:disabled):active,
+:root .pause-btn:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--mz-paper-edge);
+}
+
+:root .secondary-actions .share-btn,
+:root .secondary-actions .yt-link {
+  border: 2px solid var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+  color: var(--mz-text);
+}
+
+:root .secondary-actions a.yt-link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mz-gold);
+}
+
+:root a {
+  color: var(--mz-gold-soft);
+}
+
+:root .challenge-banner {
+  border: 2px solid var(--mz-gold);
+  background: var(--mz-stage-deep);
+}
+
+/* ---------- Modals and first-visit card ---------- */
+:root .modal,
+:root .howto-card {
+  border: 3px solid var(--mz-gold);
+  background: var(--mz-stage);
+}
+
+:root .modal-header {
+  background: var(--mz-stage);
+}
+
+:root .modal-header h2,
+:root .howto-card h2 {
+  color: var(--mz-gold);
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+}
+
+:root .modal-close {
+  border-color: var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+}
+
+:root .score-row {
+  border-color: var(--mz-stage-line);
+  background: var(--mz-stage-deep);
+}
+
+:root .team-name-input,
+:root .match-select,
+:root .share-fallback-text {
+  border-color: var(--mz-stage-line);
+  background: var(--mz-stage-night);
+  color: var(--mz-text);
+}
+
+:root #shareScoreBtn {
+  border: 0;
+  background: var(--mz-gold);
+  color: var(--mz-ink);
+  box-shadow: 0 4px 0 var(--mz-gold-edge);
+}
+
+:root .stepper-value {
+  color: var(--mz-gold);
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+}
+
+:root .howto-team--0 { --team-color: var(--mz-team-1); }
+:root .howto-team--1 { --team-color: var(--mz-team-2); }
+
+:root .howto-vs {
+  color: var(--mz-gold);
+  font-family: var(--mz-font-display);
+}
+
+/* Finale panel inside the score modal (the share card image keeps its own purple and gold). */
+:root .mzf-root {
+  --mzf-bg: var(--mz-stage-deep);
+  --mzf-accent: var(--mz-gold);
+  --mzf-muted: var(--mz-muted);
+}
+
+:root .mzf-title {
+  font-family: var(--mz-font-display);
+  font-weight: 400;
+}
+
+:root .mzf-btn-primary {
+  color: var(--mz-ink);
+  box-shadow: 0 4px 0 var(--mz-gold-edge);
+}
+
+/* Mouse hover (desktop, TV with a mouse): style.css paints every hovered button with the surface colour;
+   coloured buttons keep their own colour and just brighten. */
+@media (hover: hover) and (pointer: fine) {
+  :root .shuffle-btn:not(:disabled):hover,
+  :root .primary-btn:not(:disabled):hover,
+  :root .score-fab:hover,
+  :root #shareScoreBtn:not(:disabled):hover,
+  :root .match-btn--primary:not(:disabled):hover,
+  :root .mzf-btn-primary:not(:disabled):hover {
+    border-color: transparent;
+    background-color: var(--mz-gold);
+    filter: brightness(1.06);
+  }
+
+  :root .retry-btn:not(:disabled):hover,
+  :root .pause-btn:not(:disabled):hover {
+    border-color: transparent;
+    background-color: var(--mz-paper);
+    filter: brightness(0.96);
+  }
+
+  :root .team-chip-plus:not(:disabled):hover {
+    border-color: transparent;
+    background-color: var(--team-color);
+    filter: brightness(1.06);
+  }
+
+  :root .team-chip-info:not(:disabled):hover {
+    border-color: transparent;
+    background-color: transparent;
+  }
+}
+
+/* Short phones: the frame and the host card give back the space they add, so the round screen still fits. */
+@media (max-height: 760px) {
+  :root .team-bar {
+    gap: 2px;
+    padding: 1px;
+    border-width: 2px;
+  }
+
+  :root .team-bar--2 .team-chip-score {
+    font-size: 1.25rem;
+  }
+
+  :root .reveal-state {
+    padding: 2px 10px;
+    gap: 2px 8px;
+  }
+}
+
+@media (max-height: 680px) {
+  :root .sleeve {
+    border-width: 1px;
+  }
+
+  :root .team-bar {
+    padding: 0;
+  }
+
+  :root .team-bar--2 .team-chip-score {
+    font-size: 1.15rem;
+  }
+
+  :root .reveal-state {
+    padding-block: 0;
+  }
+}
+
+/* ---------- CAP-3: TV and large screens ----------
+   Two columns: the player on one side; song, scoreboard and controls on the other.
+   The player spans the rows of the right column and the last flexible row takes any extra height,
+   so the right column stays packed at the top. Playback status and Retry sit in the right column. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  :root body {
+    padding-inline: max(24px, calc((100% - 1400px) / 2));
+  }
+
+  :root body > .app-shell {
+    inline-size: 100%;
+  }
+
+  :root .sleeve {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-rows: repeat(8, auto) 1fr;
+    grid-auto-flow: row dense;
+    align-items: start;
+    column-gap: 32px;
+    row-gap: 16px;
+    max-width: none;
+    padding: 28px 32px;
+  }
+
+  :root .sleeve > * {
+    grid-column: 2;
+    min-inline-size: 0;
+  }
+
+  :root .sleeve > .video-frame {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    align-self: start;
+    inline-size: 100%;
+  }
+
+  :root .sleeve > .hint {
+    display: none;
+  }
+
+  :root .sleeve > .round-badge {
+    order: -1;
+    position: static;
+    justify-self: start;
+  }
+
+  :root .now-row {
+    padding-block-start: 0;
+  }
+
+  :root .team-bar {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  :root .team-bar .team-chip-info {
+    padding-block: 10px;
+  }
+
+  :root .team-bar .team-chip-name {
+    font-size: 1.25rem;
+  }
+
+  :root .team-bar--2 .team-chip-score,
+  :root .team-bar--3 .team-chip-score {
+    font-size: clamp(2.5rem, 4.2vw, 4.5rem);
+  }
+
+  :root .team-bar .team-chip-plus {
+    min-inline-size: 72px;
+    font-size: 1.5rem;
+  }
+
+  :root .team-vs {
+    font-size: 1.25rem;
+  }
+
+  :root .shuffle-btn {
+    min-block-size: 72px;
+    font-size: 1.75rem;
+  }
+
+  :root .pause-btn {
+    flex-basis: 80px;
+    min-block-size: 72px;
+  }
+
+  :root .secondary-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root .secondary-actions > * {
+    grid-column: auto;
+  }
+
+  :root .secondary-actions > .share-btn {
+    grid-column: auto;
+    padding: 10px 14px;
+    font-size: 1rem;
+  }
+
+  /* the challenge label carries its own icon */
+  :root .secondary-actions > .share-btn:not(#challengeBtn) > [aria-hidden] {
+    display: inline;
+  }
+}
+
+/* Windows high contrast: let the system draw borders and colours. */
+@media (forced-colors: active) {
+  :root .shuffle-btn,
+  :root .primary-btn,
+  :root .pause-btn,
+  :root .score-fab,
+  :root .team-chip-plus {
+    box-shadow: none;
+    border: 1px solid ButtonText;
+  }
+}
