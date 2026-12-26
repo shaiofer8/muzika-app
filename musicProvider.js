@@ -93,6 +93,15 @@
 
     // זמן מקסימלי (ms) מ-play() עד אירוע "מנגן" לפני שמדווחים תקיעה/חסימת autoplay.
     var START_TIMEOUT_MS = 8000;
+    // SPEC-gameshow-look CAP-4: iOS (iPhone, iPad) blocks autoplay with sound in a new cross-origin iframe,
+    // and YouTube then just shows its own play button. Once the frame has loaded, waiting the full 8 s
+    // only delays the "tap ▶" prompt, so on iOS report the blocked start sooner.
+    var IOS_BLOCKED_MS = 2500;
+    function isIOS() {
+      var nav = window.navigator || {};
+      var ua = nav.userAgent || "";
+      return /iP(hone|ad|od)/.test(ua) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
+    }
     function emit(name, extra) {
       var detail = { round: round };
       if (extra) for (var k in extra) detail[k] = extra[k];
@@ -196,6 +205,13 @@
           if (frameEl !== iframe || myRound !== round) return;
           frameLoaded = true;
           sendListening(iframe);
+          if (isIOS()) {
+            setTimeout(function () {
+              if (frameEl !== iframe || myRound !== round || !mounted || isPlaying || !fallbackTimer) return;
+              clearFallbackTimer();
+              emit("muzika:playbackStalled", { reason: "no-start" });
+            }, IOS_BLOCKED_MS);
+          }
         });
 
         container.appendChild(iframe);
