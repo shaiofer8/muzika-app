@@ -1,0 +1,141 @@
+# Builds and signs the Android release bundle (TWA, com.muzikaparty.app) in the cloud,
+# so a release no longer depends on the owner's PC being on.
+# Spec: _bmad-output/specs/spec-ci-android-build/SPEC.md
+#
+# Security (this repo is PUBLIC):
+# - No pull_request trigger, so code from forks never runs here with secrets.
+# - Runs only in shaiofer8/muzika-app, never in a fork.
+# - The keystore and passwords come only from repository secrets, are passed to
+#   tools through environment variables, and are never printed.
+# - The signed bundle is a workflow artifact with short retention. Nothing is
+#   uploaded to Google Play here; the owner uploads it himself.
+name: Android release bundle
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
+      - "gradle/**"
+      - "gradlew"
+      - "tools/ci/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.repository == 'shaiofer8/muzika-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # Public fingerprint of the upload key (same as twa-manifest.json). The signed
+      # bundle must carry exactly this certificate, the one that signed v14 and v15.
+      EXPECTED_UPLOAD_CERT_SHA256: "8F:0A:3C:E9:7A:9D:3D:36:CB:19:FF:E2:2B:30:7A:24:95:D9:B4:CA:59:F5:56:64:91:42:A2:D1:07:75:5F:01"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Write Meta App Events config
+        env:
+          META_APP_JSON: ${{ secrets.META_APP_JSON }}
+        run: |
+          if [ -n "$META_APP_JSON" ]; then
+            umask 077
+            printf '%s' "$META_APP_JSON" > "$RUNNER_TEMP/meta.json"
+            echo "MUZIKA_META_JSON=$RUNNER_TEMP/meta.json" >> "$GITHUB_ENV"
+            echo "Meta config: set from secret."
+          else
+            echo "::warning::META_APP_JSON secret is not set. The app is built with empty Meta App Events ids (install tracking for Meta ads is off), as on a PC without the Meta file."
+          fi
+
+      - name: Build unsigned release bundle and run unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:bundleRelease :app:testReleaseUnitTest
+
+      - name: Read version from the bundle
+        id: version
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB"
+          python3 -I tools/ci/aab_version.py "$AAB" | tee version.txt
+          CODE=$(sed -n 's/^versionCode=//p' version.txt)
+          GRADLE_CODE=$(sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' app/build.gradle)
+          if [ "$CODE" != "$GRADLE_CODE" ]; then
+            echo "::error::versionCode in bundle ($CODE) differs from app/build.gradle ($GRADLE_CODE)"
+            exit 1
+          fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the bundle with the upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STOREPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYPASS_SECRET: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STOREPASS" ]; then
+            echo "::error::Signing secrets are missing (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD). The bundle was built but not signed."
+            exit 1
+          fi
+          export KEYPASS="${KEYPASS_SECRET:-$STOREPASS}"
+          ALIAS="${KEY_ALIAS_SECRET:-android}"
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          OUT="muzika-v${{ steps.version.outputs.code }}-release-signed.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$OUT"
+          jarsigner -storetype PKCS12 -keystore "$RUNNER_TEMP/upload.keystore" \
+            -storepass:env STOREPASS -keypass:env KEYPASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            "$OUT" "$ALIAS" > "$RUNNER_TEMP/sign.log" 2>&1 || { grep -v -i pass "$RUNNER_TEMP/sign.log"; exit 1; }
+          echo "AAB=$OUT" >> "$GITHUB_ENV"
+
+      - name: Remove the keystore from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore" "$RUNNER_TEMP/meta.json" "$RUNNER_TEMP/sign.log"
+
+      - name: Verify signature and certificate
+        run: |
+          jarsigner -verify "$AAB" | tee verify.txt
+          grep -q "^jar verified" verify.txt
+          SHA=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
+          echo "Signing cert SHA-256: $SHA"
+          if [ "$SHA" != "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+            echo "::error::Bundle is signed with a different certificate than the upload key."
+            exit 1
+          fi
+          {
+            echo "### Signed bundle ready"
+            echo "- File: \`$AAB\`"
+            echo "- versionCode: ${{ steps.version.outputs.code }}"
+            echo "- Signing cert SHA-256 (upload key): \`$SHA\`"
+            echo "- Download it from the Artifacts section of this run (kept 7 days)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload signed bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: muzika-v${{ steps.version.outputs.code }}-release-signed
+          path: ${{ env.AAB }}
+          retention-days: 7
+          if-no-files-found: error
