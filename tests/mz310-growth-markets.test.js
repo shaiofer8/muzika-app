@@ -190,13 +190,15 @@ test("card: winning team score and songs; names off by default, on only for type
   var g = [{ name: "Secret Team", score: 7, custom: true }, { name: "", score: 4, custom: false }];
   var m = C.model({ t: t, lang: "en", groups: g, songs: 15, link: "https://muzika.sofrimyamim.com/?seed=1", kind: "challenge" });
   assert.strictEqual(m.headline, "Team 1 won with 7 points");
-  assert.strictEqual(m.sub, "15 songs");
+  assert.strictEqual(m.sub, "Score to beat: 7 \u00b7 15 songs", "SPEC-share-card-v4: a challenge card shows the score to beat");
   assert.ok(m.message.indexOf("Secret") === -1);
   assert.ok(/same songs/.test(m.message));
   assert.ok(m.message.slice(-38) === "https://muzika.sofrimyamim.com/?seed=1");
   var on = C.model({ t: t, lang: "en", groups: g, showNames: true, songs: 15, link: "", kind: "plain" });
   assert.strictEqual(on.headline, "Secret Team won with 7 points");
   assert.strictEqual(on.rows[1].label, "Team 2", "an untyped default name stays a default label");
+  assert.strictEqual(on.sub, "15 songs", "a plain card shows only the songs played");
+  assert.strictEqual(on.caption, "", "no link, no scan caption");
 });
 test("card: tie, single team, zero songs, bounded scores, cleaned names, linkText without query", function () {
   var t = tEn();
