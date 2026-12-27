@@ -95,7 +95,11 @@
     var canPause = playState === "playing" && !paused;
     var lang = (document.documentElement && document.documentElement.lang) || "en";
     els.pauseBtn.disabled = !(playState === "playing" || playState === "retry") || !activeRound;
-    if (els.pauseIcon) els.pauseIcon.textContent = canPause || els.pauseBtn.disabled ? "⏸" : "▶";
+    if (els.pauseIcon) {
+      els.pauseIcon.textContent = canPause || els.pauseBtn.disabled ? "⏸" : "▶";
+      // SPEC-plum-lilac-look: the theme draws a line icon from data-icon; the glyph stays for old styles and tests.
+      if (els.pauseIcon.setAttribute) els.pauseIcon.setAttribute("data-icon", canPause || els.pauseBtn.disabled ? "pause" : "play");
+    }
     els.pauseBtn.setAttribute("aria-label", (PAUSE_LABELS[lang] || PAUSE_LABELS.en)[canPause || els.pauseBtn.disabled ? 0 : 1]);
   }
   if (els.pauseBtn) {

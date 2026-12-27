@@ -357,7 +357,7 @@
       var more = document.createElement("button");
       more.type = "button";
       more.className = "team-bar-more";
-      more.textContent = "🏆 " + t("teamsMore").replace("{n}", n);
+      more.textContent = t("teamsMore").replace("{n}", n);
       more.addEventListener("click", openModal);
       bar.appendChild(more);
       return;

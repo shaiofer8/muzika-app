@@ -76,13 +76,13 @@
   <link rel="icon" href="favicon.png" type="image/png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f2a78" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#071644" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#141017" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141017" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="מי מזהה את השיר?" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Rubik:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+JP:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="gameFinale.css" />
   <link rel="stylesheet" href="theme.css" />
@@ -183,11 +183,11 @@
   <div class="howto" id="howto" hidden>
     <div class="howto-card" role="dialog" aria-modal="true" aria-labelledby="howtoTitle">
       <h2 id="howtoTitle" data-i18n="howtoTitle">משחק מסיבה לשתי קבוצות</h2>
-      <div class="howto-teams" aria-hidden="true"><span class="howto-team howto-team--0">👥</span><span class="howto-vs">VS</span><span class="howto-team howto-team--1">👥</span></div>
+      <div class="howto-teams" aria-hidden="true"><span class="howto-team howto-team--0"><span class="mz-ico mz-ico--team" aria-hidden="true"></span></span><span class="howto-vs">VS</span><span class="howto-team howto-team--1"><span class="mz-ico mz-ico--team" aria-hidden="true"></span></span></div>
       <ul class="howto-list">
-        <li><span class="howto-icon" aria-hidden="true">✌️</span><span data-i18n="howto1Title">מתחלקים לשתי קבוצות</span></li>
-        <li><span class="howto-icon" aria-hidden="true">🎧</span><span data-i18n="howto2Title">המנחה מנגן שיר, ורק המנחה רואה את המסך</span></li>
-        <li><span class="howto-icon" aria-hidden="true">🏆</span><span data-i18n="howto3Title">הקבוצה שמזהה ראשונה מקבלת נקודה</span></li>
+        <li><span class="howto-icon" aria-hidden="true"><span class="mz-ico mz-ico--team" aria-hidden="true"></span></span><span data-i18n="howto1Title">מתחלקים לשתי קבוצות</span></li>
+        <li><span class="howto-icon" aria-hidden="true"><span class="mz-ico mz-ico--headphones" aria-hidden="true"></span></span><span data-i18n="howto2Title">המנחה מנגן שיר, ורק המנחה רואה את המסך</span></li>
+        <li><span class="howto-icon" aria-hidden="true"><span class="mz-ico mz-ico--trophy" aria-hidden="true"></span></span><span data-i18n="howto3Title">הקבוצה שמזהה ראשונה מקבלת נקודה</span></li>
       </ul>
       <div class="howto-actions">
         <button type="button" class="primary-btn" id="howtoPlay" data-i18n="howtoOk">יאללה, משחקים!</button>
@@ -198,7 +198,7 @@
   <header class="masthead">
     <div class="masthead-actions">
       <button class="score-fab" id="scoreOpenBtn" type="button" aria-haspopup="dialog" aria-controls="scoreModal">
-        <span aria-hidden="true">🏆</span> <span data-i18n="scoreBtn">ניקוד</span>
+        <span class="mz-ico mz-ico--trophy" aria-hidden="true"></span> <span data-i18n="scoreBtn">ניקוד</span>
       </button>
     </div>
     <span class="kicker"><span class="kicker-dot" aria-hidden="true"></span><span data-i18n="kicker">משחק חברתי לשתי קבוצות</span></span>
@@ -211,7 +211,7 @@
         <span class="lang-caret" aria-hidden="true">▾</span>
       </button>
       <button class="new-btn" id="newBtn" type="button" aria-pressed="false" data-i18n-aria="newBtnAria" aria-label="מצב ילדים">
-        <span aria-hidden="true">👧</span><span class="new-btn-label" data-i18n="newBtnLabel">ילדים</span>
+        <span class="mz-ico mz-ico--sparkle" aria-hidden="true"></span><span class="new-btn-label" data-i18n="newBtnLabel">ילדים</span>
       </button>
     </div>
   </header>
@@ -241,7 +241,7 @@
     <p class="hint" data-i18n="hint">אם הניגון לא מתחיל לבד — לחצו על כפתור ההפעלה בתוך הנגן.</p>
 
     <div class="role-tip" id="roleTip" hidden>
-      <p class="role-tip-text"><span data-i18n="roleHost">📱 מנחה: רק אתם מסתכלים על הטלפון</span><br><span data-i18n="roleGuests">👂 כולם מקשיבים ומנחשים — מי מזהה ראשון מקבל נקודה</span></p>
+      <p class="role-tip-text"><span data-i18n="roleHost">מנחה: רק אתם מסתכלים על הטלפון</span><br><span data-i18n="roleGuests">כולם מקשיבים ומנחשים — מי מזהה ראשון מקבל נקודה</span></p>
       <button type="button" class="role-tip-close" id="roleTipClose" data-i18n-aria="tipDismiss" aria-label="הבנתי">×</button>
     </div>
 
@@ -267,22 +267,22 @@
 
     <div class="controls">
       <div class="play-row">
-      <button class="pause-btn" id="pauseBtn" type="button" aria-label="השהיה" disabled><span id="pauseIcon" aria-hidden="true">⏸</span></button>
+      <button class="pause-btn" id="pauseBtn" type="button" aria-label="השהיה" disabled><span id="pauseIcon" class="mz-ico mz-ico--pause" data-icon="pause" aria-hidden="true">⏸</span></button>
       <button class="shuffle-btn" id="primaryBtn" type="button">
-        <span class="primary-icon" id="primaryIcon" aria-hidden="true">🎭</span> <span id="primaryLabel" data-i18n="nextBtn">הבא</span>
+        <span class="primary-icon mz-ico mz-ico--next" id="primaryIcon" aria-hidden="true">🎭</span> <span id="primaryLabel" data-i18n="nextBtn">הבא</span>
       </button>
       </div>
       <div class="secondary-actions">
         <button class="share-btn" id="shareBtn" type="button">
-          <span aria-hidden="true">📤</span> <span data-i18n="shareBtn">שתף עם חברים</span>
+          <span class="mz-ico mz-ico--share" aria-hidden="true"></span> <span data-i18n="shareBtn">שתף עם חברים</span>
         </button>
         <button class="share-btn" id="dailyBtn" type="button">
-          <span aria-hidden="true">📅</span> <span data-i18n="dailyBtn">שירי היום</span>
+          <span class="mz-ico mz-ico--calendar" aria-hidden="true"></span> <span data-i18n="dailyBtn">שירי היום</span>
         </button>
         <button class="share-btn" id="challengeBtn" type="button">
-          <span aria-hidden="true">🎯</span> <span data-i18n="challengeBtn">אתגר חדש לחברים</span>
+          <span class="mz-ico mz-ico--target" aria-hidden="true"></span> <span data-i18n="challengeBtn">אתגר חדש לחברים</span>
         </button>
-        <button class="yt-link" id="hideSongBtn" type="button" hidden data-i18n="hideSong">🚫 להוציא את השיר</button>
+        <button class="yt-link" id="hideSongBtn" type="button" hidden data-i18n="hideSong">להוציא את השיר</button>
         <a class="yt-link" id="ytLink" href="#" target="_blank" rel="noopener" hidden data-i18n="ytLink">פתח ביוטיוב ↗</a>
       </div>
       <div class="challenge-made" id="challengeMade" hidden>
