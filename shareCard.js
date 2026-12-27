@@ -1,13 +1,14 @@
 // shareCard.js — SPEC-growth-sharing CAP-2 / SPEC-growth-markets: the result card and its share message.
 // Pure model + canvas drawing. Team game, not a 5/5 quiz: the card shows the winning score and how many songs
-// were played (decision 1). Layout after the v4.0 mockup (section 7.1), adapted to the team game. Typed team names appear only when the host switches them on (decision 4).
+// were played (decision 1). Plum and lilac look; v4.0 rules kept: team game, link inside the picture, QR. Typed team names appear only when the host switches them on (decision 4).
 // Never a song title, an artist, or an unmeasured claim. Works in the browser (window.MuzikaShareCard) and Node.
 (function (root) {
   "use strict";
 
   var W = 1080, H = 1350;
   var RTL = { he: 1, ar: 1 };
-  var GOLD = "#ffd24a", INK = "#ffffff", SOFT = "#d9ccff";
+  // Plum and lilac palette (SPEC-plum-lilac-look); the card keeps its own copy so it renders without the page CSS.
+  var BG = "#141017", ROW = "#1e1823", LINE = "#352b3d", INK = "#f5f0fa", MUTED = "#b3a8c0", LEAD = "#ffb4a2";
   var NAMES_KEY = "muzika-card-names-v1";
 
   function fmt(s, vars) {
@@ -84,130 +85,104 @@
     ctx.closePath();
   }
 
-  function circle(ctx, cx, cy, r) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.closePath();
-  }
-
-  function trophy(ctx, cx, cy, k) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(k, k);
-    var g = ctx.createLinearGradient(-90, -100, 90, 120);
-    g.addColorStop(0, "#fff1a8");
-    g.addColorStop(0.5, GOLD);
-    g.addColorStop(1, "#c98a12");
-    ctx.fillStyle = g;
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 18;
-    ctx.beginPath(); ctx.arc(-92, -40, 40, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke(); // handles
-    ctx.beginPath(); ctx.arc(92, -40, 40, Math.PI * 1.5, Math.PI * 0.5); ctx.stroke();
-    ctx.beginPath(); // cup
-    ctx.moveTo(-90, -100); ctx.lineTo(90, -100);
-    ctx.quadraticCurveTo(90, 40, 0, 60);
-    ctx.quadraticCurveTo(-90, 40, -90, -100);
-    ctx.fill();
-    ctx.fillRect(-14, 56, 28, 40); // stem
-    ctx.fillStyle = "#8a5a12";
-    ctx.fillRect(-60, 96, 120, 26); // base
-    ctx.fillStyle = "rgba(255,255,255,0.55)"; // star
-    ctx.beginPath();
-    for (var i = 0; i < 10; i++) {
-      var r = i % 2 ? 14 : 34, a = -Math.PI / 2 + i * Math.PI / 5;
-      ctx[i ? "lineTo" : "moveTo"](Math.cos(a) * r, -40 + Math.sin(a) * r);
+  // Word-wraps text into at most maxLines lines of maxW, shrinking the font until it fits. Returns the lines.
+  function wrap(ctx, text, weight, size, maxW, maxLines, min) {
+    var s = size, words = String(text).split(" "), lines;
+    for (;;) {
+      ctx.font = weight + " " + s + "px " + FONT;
+      lines = [];
+      var cur = "";
+      for (var i = 0; i < words.length; i++) {
+        var test = cur ? cur + " " + words[i] : words[i];
+        if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = words[i]; } else cur = test;
+      }
+      if (cur) lines.push(cur);
+      var widest = 0;
+      for (var j = 0; j < lines.length; j++) widest = Math.max(widest, ctx.measureText(lines[j]).width);
+      if ((lines.length <= maxLines && widest <= maxW) || s <= min) return { lines: lines.slice(0, maxLines), size: s };
+      s -= 4;
     }
-    ctx.closePath(); ctx.fill();
-    ctx.restore();
   }
 
-  // Draws the card on a 1080x1350 canvas context, after the v4.0 mockup (section 7.1), as a team game:
-  // trophy, game name, the result line, a gold line, one white row per team, then the link printed inside
-  // the picture (WhatsApp can drop the text next to an image) with the QR and its caption.
-  // No "share" button is drawn: a button in a picture cannot be tapped. qr: an encoded MuzikaQR code (optional).
+  // Draws the card on a 1080x1350 canvas context, in the plum and lilac look (SPEC-plum-lilac-look), keeping the
+  // team game and the v4.0 rules: game name, the result in large type, the score to beat and the songs played,
+  // one row per team (the winner in peach), then the link printed inside the picture (WhatsApp can drop the text
+  // next to an image) beside the QR. No "share" button is drawn: a button in a picture cannot be tapped.
+  // qr: an encoded MuzikaQR code (optional).
   function draw(ctx, m, qr) {
     var rtl = m.dir === "rtl";
-    var bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#1e0c45");
-    bg.addColorStop(1, "#4b1a8c");
-    ctx.fillStyle = bg;
+    var X0 = 88, X1 = W - 88;              // content edges
+    var startX = rtl ? X1 : X0, endX = rtl ? X0 : X1;
+    var startAlign = rtl ? "right" : "left", endAlign = rtl ? "left" : "right";
+    ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(196,54,132,0.32)"; // magenta circles of the mockup
-    circle(ctx, W - 40, 30, 300); ctx.fill();
-    circle(ctx, 20, H - 40, 260); ctx.fill();
-
-    ctx.strokeStyle = GOLD; // gold frame
-    ctx.lineWidth = 6;
-    roundRect(ctx, 26, 26, W - 52, H - 52, 44);
-    ctx.stroke();
-
-    trophy(ctx, 540, 120, 0.62);
 
     try { ctx.direction = m.dir; } catch (e) { /* older canvas */ }
-    ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
+    ctx.textAlign = startAlign;
+    ctx.fillStyle = MUTED;
+    fitFont(ctx, m.appName, "500", 32, X1 - X0, 20);
+    ctx.fillText(m.appName, startX, 128);
+
+    var head = wrap(ctx, m.headline, "600", 92, X1 - X0, 2, 44);
     ctx.fillStyle = INK;
-    fitFont(ctx, m.appName, "800", 80, 900, 40);
-    ctx.fillText(m.appName, 540, 268);
-    fitFont(ctx, m.headline, "700", 52, 900, 30);
-    ctx.fillText(m.headline, 540, 345);
+    ctx.font = "600 " + head.size + "px " + FONT;
+    var y = 128 + 40;
+    head.lines.forEach(function (line) { y += Math.round(head.size * 1.08); ctx.fillText(line, startX, y); });
     if (m.sub) {
-      ctx.fillStyle = GOLD;
-      fitFont(ctx, m.sub, "700", 48, 900, 28);
-      ctx.fillText(m.sub, 540, 405);
+      ctx.fillStyle = MUTED;
+      fitFont(ctx, m.sub, "400", 36, X1 - X0, 22);
+      y += 64;
+      ctx.fillText(m.sub, startX, y);
     }
 
-    // One white row per team (the mockup's song rows), centred in the space above the link block.
-    var n = m.rows.length, rowH = n <= 2 ? 128 : 100, gap = n <= 2 ? 24 : 14;
-    var y0 = 440 + Math.max(0, 470 - (n * rowH + (n - 1) * gap)) / 2;
+    var n = m.rows.length, rowH = n <= 2 ? 128 : 104, gap = 18;
+    var top = Math.max(y + 60, 520);
     m.rows.forEach(function (r, i) {
-      var y = y0 + i * (rowH + gap);
-      ctx.fillStyle = "#ffffff";
-      roundRect(ctx, 72, y, W - 144, rowH, 26);
+      var ry = top + i * (rowH + gap);
+      ctx.fillStyle = ROW;
+      roundRect(ctx, X0, ry, X1 - X0, rowH, 36);
       ctx.fill();
-      ctx.strokeStyle = r.win ? GOLD : "#d9a400";
-      ctx.lineWidth = r.win ? 5 : 2;
+      ctx.strokeStyle = r.win ? LEAD : LINE;
+      ctx.lineWidth = r.win ? 3 : 2;
       ctx.stroke();
-      var badgeX = rtl ? 72 + 64 : W - 72 - 64, cy = y + rowH / 2, big = rowH > 110;
-      ctx.fillStyle = r.win ? GOLD : "#3b1a7a"; // score badge, where the mockup has its check mark
-      circle(ctx, badgeX, cy, big ? 44 : 36); ctx.fill();
-      ctx.textAlign = "center";
-      ctx.fillStyle = r.win ? "#1e0c45" : "#ffffff";
-      var sz = fitFont(ctx, String(r.score), "800", big ? 48 : 40, big ? 74 : 60, 22);
-      ctx.fillText(String(r.score), badgeX, cy + sz * 0.36);
-      ctx.textAlign = rtl ? "right" : "left";
-      ctx.fillStyle = "#1e0c45";
-      var ls = fitFont(ctx, r.label, "700", big ? 54 : 46, 680, 24);
-      ctx.fillText(r.label, rtl ? W - 72 - 40 : 72 + 40, cy + ls * 0.36);
+      var cy = ry + rowH / 2;
+      ctx.textAlign = startAlign;
+      ctx.fillStyle = INK;
+      var ls = fitFont(ctx, r.label, "600", n <= 2 ? 48 : 42, 640, 24);
+      ctx.fillText(r.label, rtl ? X1 - 40 : X0 + 40, cy + ls * 0.36);
+      ctx.textAlign = endAlign;
+      ctx.fillStyle = r.win ? LEAD : INK;
+      var ss = fitFont(ctx, String(r.score), "600", n <= 2 ? 68 : 58, 200, 28);
+      ctx.fillText(String(r.score), rtl ? X0 + 40 : X1 - 40, cy + ss * 0.36);
     });
 
-    // Link block: QR on a white plate, the link in a dark pill with a gold edge, the caption under it.
-    ctx.textAlign = "center";
+    // Link block: the link and its caption on the start side, the QR on a white plate on the end side.
+    var qrSize = 0;
     if (qr && root && root.MuzikaQR) {
-      var px = Math.max(3, Math.floor(196 / (qr.size + 8)));
-      var full = (qr.size + 8) * px;
+      var px = Math.max(3, Math.floor(200 / (qr.size + 8)));
+      qrSize = (qr.size + 8) * px;
+      var qx = rtl ? X0 : X1 - qrSize, qy = H - 80 - qrSize;
       ctx.fillStyle = "#ffffff";
-      roundRect(ctx, 540 - full / 2 - 10, 940, full + 20, full + 20, 18);
+      roundRect(ctx, qx - 10, qy - 10, qrSize + 20, qrSize + 20, 22);
       ctx.fill();
-      root.MuzikaQR.draw(ctx, qr, 540 - full / 2, 950, px, { dark: "#1e0c45", light: "#ffffff" });
+      root.MuzikaQR.draw(ctx, qr, qx, qy, px, { dark: BG, light: "#ffffff" });
     }
+    var textW = X1 - X0 - (qrSize ? qrSize + 60 : 0);
     if (m.linkText) {
-      ctx.fillStyle = "#1a0838";
-      roundRect(ctx, 150, 1172, W - 300, 74, 37);
-      ctx.fill();
-      ctx.strokeStyle = GOLD;
-      ctx.lineWidth = 3;
-      ctx.stroke();
       try { ctx.direction = "ltr"; } catch (e) { /* older canvas */ }
+      ctx.textAlign = startAlign;
       ctx.fillStyle = INK;
-      fitFont(ctx, m.linkText, "700", 44, W - 360, 24);
-      ctx.fillText(m.linkText, 540, 1224);
+      fitFont(ctx, m.linkText, "700", 42, textW, 22);
+      ctx.fillText(m.linkText, startX, H - 150);
       try { ctx.direction = m.dir; } catch (e) { /* older canvas */ }
     }
     if (m.caption) {
-      ctx.fillStyle = SOFT;
-      fitFont(ctx, m.caption, "500", 34, 880, 20);
-      ctx.fillText(m.caption, 540, 1292);
+      ctx.textAlign = startAlign;
+      ctx.fillStyle = MUTED;
+      var cap = wrap(ctx, m.caption, "400", 30, textW, 2, 20);
+      ctx.font = "400 " + cap.size + "px " + FONT;
+      cap.lines.forEach(function (line, i) { ctx.fillText(line, startX, H - 100 + i * Math.round(cap.size * 1.3)); });
     }
   }
 
