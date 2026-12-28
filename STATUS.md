@@ -6,6 +6,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 2026-12-28 (Muse)
 
 ## Active tasks
+- Viral loop spec v4.0 (branch `docs/viral-loop-spec-v4`, spec `_bmad-output/specs/spec-viral-loop-v4`): full plan for exponential growth — shareable result card with deep link in the image, rewarded invites, party mode, 11 markets, 4 launch waves, monetization beyond banners. Supersedes and expands the October `spec-growth-sharing`. Campaign data (28.12): no exponentiality yet — 2,133 views in 30 days, 5 followers, 0 bio link taps, 1 share total; the loop is the fix. Designed docx emailed to the owner 26.12.2026. Awaits owner's review; implementation by Claude Code.
 - Redesign spec v1.0 (branch `docs/redesign-spec-v1`, spec `_bmad-output/specs/spec-redesign-v1`): documents screenshot defects D1–D8 with code sources; records what plum-lilac (PR #42) already fixed; specifies the remaining gaps — above all a click-to-play facade replacing the visible YouTube iframe (clipped title, overlapping text, red play button). Mockups: in the designed docx emailed to the owner 28.12.2026. Awaits owner's review; implementation by Claude Code.
 - Plum and lilac look (branch `design/plum-lilac`, spec `_bmad-output/specs/spec-plum-lilac-look`): replaces the game show look after the owner's feedback; line icons instead of emoji, plum card, SW cache `muzika-app-v58`. Fit test 120/120. Waits for the owner's merge approval.
 - Share card after the v4.0 mockup (branch `design/share-card-v4`, spec `_bmad-output/specs/spec-share-card-v4`): team game in the mockup's layout, link in a gold-edged pill with the QR, no "1 in 10", SW cache `muzika-app-v57`. Merged 2026-12-27 (PR #41).
@@ -26,6 +27,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 | `fix/legal-compliance` | Consent, privacy policy, neutral kids label | Merged into `main` |
 | `docs/team-workflow` | This file and TEAM_WORKFLOW.md | Pending merge |
 | `docs/redesign-spec-v1` | Redesign spec v1.0 (facade, hierarchy, gold rule) | Open, awaiting owner review |
+| `docs/viral-loop-spec-v4` | Viral loop spec v4.0 (share card, deep links, markets, monetization) | Open, awaiting owner review |
 
 ## Release status (Google Play, com.muzikaparty.app)
 - Production: versionCode 8 (submitted 2026-10-20, awaiting Google review).
