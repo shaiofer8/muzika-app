@@ -3,9 +3,10 @@
 Single coordination file. Update before starting, on handoff, on stop, and at completion.
 
 ## Last updated
-2026-12-18 (Claude Code)
+2026-12-28 (Muse)
 
 ## Active tasks
+- Redesign spec v1.0 (branch `docs/redesign-spec-v1`, spec `_bmad-output/specs/spec-redesign-v1`): documents screenshot defects D1–D8 with code sources; records what plum-lilac (PR #42) already fixed; specifies the remaining gaps — above all a click-to-play facade replacing the visible YouTube iframe (clipped title, overlapping text, red play button). Mockups: in the designed docx emailed to the owner 28.12.2026. Awaits owner's review; implementation by Claude Code.
 - Plum and lilac look (branch `design/plum-lilac`, spec `_bmad-output/specs/spec-plum-lilac-look`): replaces the game show look after the owner's feedback; line icons instead of emoji, plum card, SW cache `muzika-app-v58`. Fit test 120/120. Waits for the owner's merge approval.
 - Share card after the v4.0 mockup (branch `design/share-card-v4`, spec `_bmad-output/specs/spec-share-card-v4`): team game in the mockup's layout, link in a gold-edged pill with the QR, no "1 in 10", SW cache `muzika-app-v57`. Merged 2026-12-27 (PR #41).
 - Game show look (branch `design/gameshow-look`, spec `_bmad-output/specs/spec-gameshow-look`): `theme.css` on swappable `--mz-*` tokens (navy stage, gold, white host card, Secular One), two-column round screen from 1100 px wide, iOS asks for the ▶ tap 2.5 s after the player loads instead of 8 s, SW cache `muzika-app-v56`. Fit test 120/120 (local headless Chrome); other suites unchanged from `main`. Not checked on a device. Merged 2026-12-26 (PR #40). Themes (party stage, vinyl) are the next step.
@@ -24,6 +25,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 | `design/android-polish` | Visual changes | Merged into `main` |
 | `fix/legal-compliance` | Consent, privacy policy, neutral kids label | Merged into `main` |
 | `docs/team-workflow` | This file and TEAM_WORKFLOW.md | Pending merge |
+| `docs/redesign-spec-v1` | Redesign spec v1.0 (facade, hierarchy, gold rule) | Open, awaiting owner review |
 
 ## Release status (Google Play, com.muzikaparty.app)
 - Production: versionCode 8 (submitted 2026-10-20, awaiting Google review).
