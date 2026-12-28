@@ -125,6 +125,12 @@
     return (window.MuzikaLang && window.MuzikaLang.t(key)) || key;
   }
 
+  // The Android app opens the site with source=pwa and adds its own bridges (share sheet, ads).
+  function inAndroidApp() {
+    if (window.MuzikaShareNative || window.MuzikaAds) return true;
+    try { return new URLSearchParams(window.location.search).get("source") === "pwa"; } catch (e) { return false; }
+  }
+
   function track(name, params) {
     if (window.MuzikaAnalytics) window.MuzikaAnalytics.track(name, params);
   }
@@ -665,7 +671,10 @@
       if (!challengeOpenedSent && window.MuzikaChallenge.role === "recipient") {
         challengeOpenedSent = true; // תוצאת קישור (נפתח) נפרדת מכוונת הזמנה; בלי seed/שפה/ערכים
         var ch0 = window.MuzikaChallenge;
-        track("challenge_link_opened", { same_setup: (ch0.versionDiffers || ch0.poolDiffers || ch0.langDiffers) ? "no" : "yes" });
+        track("challenge_link_opened", {
+          same_setup: (ch0.versionDiffers || ch0.poolDiffers || ch0.langDiffers) ? "no" : "yes",
+          has_app: inAndroidApp(), medium: ch0.medium || "none" // SPEC-viral-loop-phase1 CAP-2
+        });
       }
     }
     current = null;

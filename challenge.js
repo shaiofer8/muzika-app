@@ -58,7 +58,9 @@
   function parseMarket(value) {
     return window.MuzikaMarket && window.MuzikaMarket.isKnown && window.MuzikaMarket.isKnown(value) ? value : null;
   }
-  var MEDIUMS = ["invite", "score", "challenge", "qr", "daily"];
+  // "card": the short link printed inside the result card (SPEC-viral-loop-phase1 CAP-1); the head script in index.html
+  // turns ?c=... into the full challenge query with utm_medium=card before any other script reads the address.
+  var MEDIUMS = ["invite", "score", "challenge", "qr", "daily", "card"];
   function parseMedium(value) { return MEDIUMS.indexOf(value) >= 0 ? value : null; }
 
   var params;
@@ -205,6 +207,27 @@
     return url.toString();
   }
 
+  // SPEC-viral-loop-phase1 CAP-1: the short form of a challenge link, printed inside the result card picture so it can be
+  // read and typed (WhatsApp can drop the text next to an image). Same fields as the full link, nothing more:
+  // c = <seed base36>.<lang>.<v>[.n<pool base36>][.d<decade/10>][.k][.b<beat base36>][.m<country>].
+  // index.html expands it back to seed/lang/v/n/d/k/b/m. Returns null when the link is not a valid challenge link.
+  function shortFromLink(link) {
+    var u;
+    try { u = new URL(String(link)); } catch (e) { return null; }
+    if (u.origin + "/" !== CANONICAL_URL || (u.pathname !== "/" && u.pathname !== "")) return null;
+    var p = u.searchParams;
+    var s = parseSeed(p.get("seed")), l = p.get("lang"), v = parseVersion(p.get("v"));
+    if (s === null || v === null || typeof l !== "string" || !/^[a-z]{2}$/.test(l)) return null;
+    var parts = [s.toString(36), l, String(v)];
+    var n = parsePoolSize(p.get("n")); if (n !== null) parts.push("n" + n.toString(36));
+    var d = parseDecade(p.get("d")); if (d !== null) parts.push("d" + String(d / 10));
+    if (p.get("k") === "1") parts.push("k");
+    var b = parseBeat(p.get("b")); if (b !== null) parts.push("b" + b.toString(36));
+    var m = p.get("m");
+    if (typeof m === "string" && /^[a-z]{2}-[A-Z]{2}$/.test(m) && m.slice(0, 2) === l) parts.push("m" + m.slice(3));
+    return CANONICAL_URL + "?c=" + parts.join(".");
+  }
+
   // יוצר אתגר חדש במפורש (לא משנה את המשחק הנוכחי עד start). מחזיר { seed, link }.
   var created = null;
   function create(opts) {
@@ -264,6 +287,7 @@
   api.startCreated = startCreated;
   api.activeLink = activeLink;
   api.makeLink = makeLink;
+  api.shortFromLink = shortFromLink;
   api.dailySeed = dailySeed;
   api.dayKey = dayKey;
   api.startDaily = startDaily;

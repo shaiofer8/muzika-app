@@ -15,10 +15,14 @@ import java.util.regex.Pattern;
 final class LinkGate {
     private LinkGate() {}
 
-    // Same keys and limits as challenge.js / share.js (seed, lang, v, n, d, k, b, m, utm_*).
-    static final String[] KEYS = {"seed", "lang", "v", "n", "d", "k", "b", "m", "utm_source", "utm_medium"};
+    // Same keys and limits as challenge.js / share.js (seed, lang, v, n, d, k, b, m, utm_*), plus "c": the short
+    // challenge link printed in the result card (SPEC-viral-loop-phase1), which the page itself expands.
+    static final String[] KEYS = {"seed", "lang", "v", "n", "d", "k", "b", "m", "c", "utm_source", "utm_medium"};
     private static final Pattern VALUE = Pattern.compile("[A-Za-z0-9-]{1,12}");
-    private static final Pattern MEDIUM = Pattern.compile("invite|score|challenge|qr|daily");
+    // Same format as the head script of index.html: <seed36>.<lang>.<v>[.n..][.d..][.k][.b..][.m..]
+    private static final Pattern SHORT = Pattern.compile(
+            "[0-9a-z]{1,7}\\.[a-z]{2}\\.[1-9][0-9]{0,2}(\\.(n[0-9a-z]{1,4}|d[0-9]{3}|k|b[0-9a-z]{1,3}|m[A-Z]{2}))*");
+    private static final Pattern MEDIUM = Pattern.compile("invite|score|challenge|qr|daily|card");
 
     /** A link that opened the app. Returns the address to load, or null to ignore it. */
     static String fromIncoming(String url, String host) {
@@ -40,7 +44,7 @@ final class LinkGate {
     static String fromReferrer(String referrer, String host) {
         if (referrer == null || host == null || referrer.length() > 1000) return null;
         Map<String, String> q = parseQuery(referrer);
-        boolean ours = q.containsKey("seed") || (q.containsKey("utm_medium") && "share".equals(q.get("utm_source")));
+        boolean ours = q.containsKey("seed") || q.containsKey("c") || (q.containsKey("utm_medium") && "share".equals(q.get("utm_source")));
         if (!ours) return null;
         return build(host, q, true);
     }
@@ -49,7 +53,10 @@ final class LinkGate {
         StringBuilder sb = new StringBuilder("https://").append(host.toLowerCase()).append("/?source=pwa");
         for (String k : KEYS) {
             String v = q.get(k);
-            if (v == null || !VALUE.matcher(v).matches()) continue;
+            if (v == null) continue;
+            if ("c".equals(k)) {
+                if (v.length() > 40 || !SHORT.matcher(v).matches()) continue;
+            } else if (!VALUE.matcher(v).matches()) continue;
             if ("utm_medium".equals(k) && !MEDIUM.matcher(v).matches()) continue;
             if ("utm_source".equals(k) && !"share".equals(v)) continue;
             sb.append('&').append(k).append('=').append(v);

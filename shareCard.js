@@ -21,7 +21,9 @@
     return cps.length > 24 ? cps.slice(0, 24).join("") + "…" : s;
   }
 
-  // opts: { t(key), lang, groups:[{name, score, custom}], showNames, songs, link, kind: "challenge"|"daily"|"plain" }
+  // opts: { t(key), lang, groups:[{name, score, custom}], showNames, songs, link, shortLink, kind: "challenge"|"daily"|"plain" }
+  // shortLink (SPEC-viral-loop-phase1 CAP-1): the short challenge link that is printed in the picture, so a friend who
+  // only has the image still reaches the same songs. Without it the picture shows the site's address.
   function model(opts) {
     opts = opts || {};
     var t = typeof opts.t === "function" ? opts.t : function (k) { return k; };
@@ -52,12 +54,15 @@
       : fmt(t("shareScorePlain"), { appName: appName, score: top });
     lead = lead.replace(/([?\uff1f\u061f])\s*[.\u3002]/g, "$1"); // the game's name ends with "?": no "?." in the message
     var link = typeof opts.link === "string" ? opts.link : "";
+    var shortLink = typeof opts.shortLink === "string" && /^https:\/\/[^\s]+$/.test(opts.shortLink) && link ? opts.shortLink : "";
     return {
       lang: opts.lang || "he", dir: RTL[opts.lang] ? "rtl" : "ltr", kind: kind, appName: appName,
       headline: headline, sub: sub,
       rows: sorted.slice(0, 4).map(function (r) { return { label: r.label, score: r.score, win: r.score === top && top > 0 }; }),
       caption: link ? t("qrCaption") : "",
-      top: top, songs: songs, link: link, linkText: link.replace(/^https?:\/\//, "").replace(/[?#].*$/, "").replace(/\/$/, ""),
+      top: top, songs: songs, link: link,
+      linkText: shortLink ? shortLink.replace(/^https?:\/\//, "")
+        : link.replace(/^https?:\/\//, "").replace(/[?#].*$/, "").replace(/\/$/, ""),
       // Message body: the lead, then the link on its own line (WhatsApp may drop text next to an image, so the
       // link is also inside the picture).
       message: lead + (link ? "\n" + link : "")
@@ -173,8 +178,14 @@
       try { ctx.direction = "ltr"; } catch (e) { /* older canvas */ }
       ctx.textAlign = startAlign;
       ctx.fillStyle = INK;
-      fitFont(ctx, m.linkText, "700", 42, textW, 22);
-      ctx.fillText(m.linkText, startX, H - 150);
+      // A deep link (SPEC-viral-loop-phase1 CAP-1) goes on two lines: the site, then "/?c=..." in the same size,
+      // so each line stays large enough to read in a chat preview.
+      var cut = m.linkText.indexOf("/?");
+      var lines = cut > 0 ? [m.linkText.slice(0, cut), m.linkText.slice(cut)] : [m.linkText];
+      var ls = 42;
+      lines.forEach(function (line) { ls = Math.min(ls, fitFont(ctx, line, "700", 42, textW, 22)); });
+      ctx.font = "700 " + ls + "px " + FONT;
+      lines.forEach(function (line, i) { ctx.fillText(line, startX, H - 150 - (lines.length - 1 - i) * Math.round(ls * 1.2)); });
       try { ctx.direction = m.dir; } catch (e) { /* older canvas */ }
     }
     if (m.caption) {
