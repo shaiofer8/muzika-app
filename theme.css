@@ -26,6 +26,8 @@
   --mz-team-3: #9ee6d0;
   --mz-danger: #ffb5c8;
   --mz-danger-bg: #3a1f2e;
+  --mz-gold: #e8a100;            /* SPEC-redesign-v1 4.1: deep links only ("open in the app", the card's link) */
+  --mz-on-gold: #1b0f3d;         /* 7.4:1 on the gold */
   --mz-font: "Heebo", "Rubik", "Noto Sans", "Noto Sans Arabic", "Noto Sans SC", "Noto Sans Devanagari",
     "Noto Sans JP", "Noto Sans KR", "Arial Hebrew", Arial, sans-serif;
   --mz-radius: 28px;
@@ -132,7 +134,7 @@
 }
 
 :root .kicker-dot {
-  background: var(--mz-accent);
+  background: var(--mz-muted);
   box-shadow: none;
 }
 
@@ -178,7 +180,8 @@
   display: none;
 }
 
-:root .sleeve > .round-badge {
+:root .sleeve > .round-badge,
+:root .stage-bar .round-badge {
   background: var(--mz-raised);
   color: var(--mz-text);
   font-weight: 600;
@@ -232,6 +235,46 @@
   border: 0;
   border-radius: 22px;
   background: #000000;
+}
+
+/* SPEC-redesign-v1 G1: our playback screen, a plum card around the visible YouTube player. */
+:root .player-stage {
+  border: 1px solid var(--mz-line);
+  background: var(--mz-surface);
+}
+
+:root .player-stage .video-frame {
+  border-radius: 20px;
+}
+
+:root body[data-play-state="loading"] .player-stage .video-frame {
+  background-color: var(--mz-raised);
+  background-image: linear-gradient(90deg, var(--mz-raised) 0%, var(--mz-hover) 50%, var(--mz-raised) 100%);
+}
+
+:root .stage-eq > span {
+  background: var(--mz-line-strong);
+}
+
+:root body[data-play-state="playing"] .stage-eq > span {
+  background: var(--mz-muted);
+}
+
+/* G4: the settings under the title are quiet text, not chips; only an active setting keeps an edge. */
+:root .masthead-settings .lang-btn,
+:root .masthead-settings .new-btn,
+:root .decade-filter select {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--mz-muted);
+  font-weight: 500;
+}
+
+:root .masthead-settings .new-btn[aria-pressed="true"],
+:root .masthead-settings .new-btn.active {
+  border-color: var(--mz-accent);
+  background-color: var(--mz-raised);
+  color: var(--mz-text);
 }
 
 :root .hint {
@@ -391,8 +434,8 @@
 }
 
 :root .play-in-app {
-  background: var(--mz-accent);
-  color: var(--mz-on-accent);
+  background: var(--mz-gold);
+  color: var(--mz-on-gold);
 }
 
 /* ---------- Modals and first-visit card ---------- */
@@ -552,7 +595,7 @@
     min-inline-size: 0;
   }
 
-  :root .sleeve > .video-frame {
+  :root .sleeve > .player-stage {
     grid-column: 1;
     grid-row: 1 / span 9;
     align-self: start;

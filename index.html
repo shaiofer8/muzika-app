@@ -273,9 +273,16 @@
       </div>
     </div>
 
-    <span class="round-badge" id="roundBadge" hidden></span>
-    <div class="video-frame" id="videoFrame"></div>
-    <div class="play-status" id="playStatus" role="status" aria-live="polite" hidden></div>
+    <!-- SPEC-redesign-v1 G1 (as approved 2026-12-29): our own playback screen. The YouTube player stays visible
+         inside it, at YouTube's minimum size or more (its terms forbid hiding the player); the status line is ours. -->
+    <section class="player-stage" id="playerStage">
+      <div class="video-frame" id="videoFrame"></div>
+      <div class="stage-bar">
+        <span class="round-badge" id="roundBadge" hidden></span>
+        <span class="stage-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <div class="play-status" id="playStatus" role="status" aria-live="polite" hidden></div>
+      </div>
+    </section>
     <button class="shuffle-btn retry-btn" id="langRetryBtn" type="button" hidden data-i18n="langRetry">נסו שוב</button>
     <button class="shuffle-btn retry-btn" id="retryBtn" type="button" hidden data-i18n="retryBtn">נסו לנגן שוב</button>
     <p class="hint" data-i18n="hint">אם הניגון לא מתחיל לבד — לחצו על כפתור ההפעלה בתוך הנגן.</p>

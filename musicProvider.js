@@ -96,7 +96,8 @@
     // SPEC-gameshow-look CAP-4: iOS (iPhone, iPad) blocks autoplay with sound in a new cross-origin iframe,
     // and YouTube then just shows its own play button. Once the frame has loaded, waiting the full 8 s
     // only delays the "tap ▶" prompt, so on iOS report the blocked start sooner.
-    var IOS_BLOCKED_MS = 2500;
+    // SPEC-redesign-v1 G6: show the prompt at once; the short wait only lets a start that does work win.
+    var IOS_BLOCKED_MS = 600;
     function isIOS() {
       var nav = window.navigator || {};
       var ua = nav.userAgent || "";

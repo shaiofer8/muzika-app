@@ -9,6 +9,8 @@
   var RTL = { he: 1, ar: 1 };
   // Plum and lilac palette (SPEC-plum-lilac-look); the card keeps its own copy so it renders without the page CSS.
   var BG = "#141017", ROW = "#1e1823", LINE = "#352b3d", INK = "#f5f0fa", MUTED = "#b3a8c0", LEAD = "#ffb4a2";
+  // SPEC-redesign-v1 G2: gold is kept for the deep link alone, as a pill behind the printed link.
+  var GOLD = "#e8a100", ON_GOLD = "#1b0f3d";
   var NAMES_KEY = "muzika-card-names-v1";
 
   function fmt(s, vars) {
@@ -177,15 +179,27 @@
     if (m.linkText) {
       try { ctx.direction = "ltr"; } catch (e) { /* older canvas */ }
       ctx.textAlign = startAlign;
-      ctx.fillStyle = INK;
       // A deep link (SPEC-viral-loop-phase1 CAP-1) goes on two lines: the site, then "/?c=..." in the same size,
       // so each line stays large enough to read in a chat preview.
       var cut = m.linkText.indexOf("/?");
       var lines = cut > 0 ? [m.linkText.slice(0, cut), m.linkText.slice(cut)] : [m.linkText];
+      // SPEC-redesign-v1 G2: the link sits on a gold pill (radius 32) with dark text; it moves up a little so the
+      // caption under it keeps its room. Nothing else on the card is gold.
+      var padX = 28, padY = 18, base = H - 166;
       var ls = 42;
-      lines.forEach(function (line) { ls = Math.min(ls, fitFont(ctx, line, "700", 42, textW, 22)); });
+      lines.forEach(function (line) { ls = Math.min(ls, fitFont(ctx, line, "700", 42, textW - 2 * padX, 22)); });
       ctx.font = "700 " + ls + "px " + FONT;
-      lines.forEach(function (line, i) { ctx.fillText(line, startX, H - 150 - (lines.length - 1 - i) * Math.round(ls * 1.2)); });
+      var lh = Math.round(ls * 1.2), widest = 0;
+      lines.forEach(function (line) { widest = Math.max(widest, ctx.measureText(line).width); });
+      var pillW = Math.ceil(widest) + 2 * padX;
+      var pillTop = base - (lines.length - 1) * lh - Math.round(ls * 0.82) - padY;
+      var pillH = (base + Math.round(ls * 0.26) + padY) - pillTop;
+      ctx.fillStyle = GOLD;
+      roundRect(ctx, rtl ? X1 - pillW : X0, pillTop, pillW, pillH, 32);
+      ctx.fill();
+      ctx.fillStyle = ON_GOLD;
+      var tx = rtl ? X1 - padX : X0 + padX;
+      lines.forEach(function (line, i) { ctx.fillText(line, tx, base - (lines.length - 1 - i) * lh); });
       try { ctx.direction = m.dir; } catch (e) { /* older canvas */ }
     }
     if (m.caption) {
