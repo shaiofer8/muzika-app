@@ -2072,7 +2072,7 @@ body {
 .mz-qr figcaption { font-size: 0.95rem; text-align: center; }
 .mz-names-toggle { display: flex; align-items: center; gap: 8px; min-block-size: 44px; cursor: pointer; }
 .mz-names-toggle input { inline-size: 22px; block-size: 22px; }
-.play-in-app { display: block; inline-size: fit-content; margin: 6px auto; padding: 10px 18px; min-block-size: 44px; box-sizing: border-box; border-radius: 999px; background: #ffd24a; color: #1b0f3d; font-weight: 700; text-decoration: none; }
+.play-in-app { display: block; inline-size: fit-content; margin: 6px auto; padding: 10px 18px; min-block-size: 44px; box-sizing: border-box; border-radius: 999px; background: var(--mz-gold, #e8a100); color: var(--mz-on-gold, #1b0f3d); font-weight: 700; text-decoration: none; }
 .play-in-app[hidden] { display: none; }
 .market-row { display: flex; align-items: center; gap: 10px; margin-block-start: 14px; }
 .market-row[hidden] { display: none; }
@@ -2158,4 +2158,212 @@ body {
     gap: 4px;
     padding-block: 4px;
   }
+}
+
+/* ===== SPEC-redesign-v1 (layout; colours are in theme.css) =====
+   G1 as approved on 2026-12-29: our own playback screen around a visible YouTube player. YouTube's terms forbid
+   hiding the player or playing audio only, so the player stays visible at its minimum size (200 px high) or more,
+   and is kept small: at most 480 px wide (640 px on TV). Our status line sits under it, inside the same card. */
+.player-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: var(--radius);
+}
+
+.player-stage .video-frame,
+.sleeve .player-stage .video-frame {
+  inline-size: min(100%, 480px);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+
+.stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 24px;
+  padding-inline: 6px;
+}
+
+.stage-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  flex: 0 0 auto;
+  block-size: 16px;
+}
+
+.stage-eq > span {
+  inline-size: 3px;
+  block-size: 6px;
+  border-radius: 2px;
+}
+
+.player-stage .play-status {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+/* Loading: a quiet line with a spinner, never shaped like a button (D6). */
+.player-stage .play-status[data-state="loading"]::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.85em;
+  block-size: 0.85em;
+  margin-inline-end: 8px;
+  border: 2px solid currentColor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: mz-spin 0.9s linear infinite;
+}
+
+body[data-play-state="loading"] .stage-eq,
+body[data-play-state="retry"] .stage-eq,
+body[data-play-state="offline"] .stage-eq,
+body[data-play-state="unavailable"] .stage-eq {
+  display: none;
+}
+
+/* States that need the host to act take the whole line. */
+.player-stage .play-status[data-state="retry"],
+.player-stage .play-status[data-state="offline"],
+.player-stage .play-status[data-state="unavailable"] {
+  flex: 1 1 auto;
+  padding: 8px 12px;
+}
+
+/* While the player loads, a shimmer fills its place (G6) until YouTube paints over it. */
+body[data-play-state="loading"] .player-stage .video-frame {
+  background-size: 200% 100%;
+  animation: mz-shimmer 1.4s linear infinite;
+}
+
+body[data-play-state="playing"] .stage-eq > span {
+  animation: mz-eq 1s ease-in-out infinite alternate;
+}
+body[data-play-state="playing"] .stage-eq > span:nth-child(2) { animation-delay: -0.4s; }
+body[data-play-state="playing"] .stage-eq > span:nth-child(3) { animation-delay: -0.7s; }
+body[data-play-state="playing"] .stage-eq > span:nth-child(4) { animation-delay: -0.2s; }
+
+@keyframes mz-spin { to { transform: rotate(360deg); } }
+@keyframes mz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes mz-eq { from { block-size: 4px; } to { block-size: 16px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .player-stage .play-status[data-state="loading"]::before,
+  body[data-play-state="loading"] .player-stage .video-frame,
+  body[data-play-state="playing"] .stage-eq > span {
+    animation: none;
+  }
+}
+
+/* G4: the masthead is one row (title at the start, the score button at the end), then a row of quiet settings. */
+.masthead,
+.screen-short .masthead,
+.screen-regular .masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title score" "kicker kicker" "settings settings";
+  align-items: center;
+  justify-items: start;
+  column-gap: 12px;
+  row-gap: 2px;
+  text-align: start;
+}
+
+.masthead > .masthead-actions { grid-area: score; justify-self: end; }
+.masthead > .kicker { grid-area: kicker; }
+.masthead > h1 { grid-area: title; }
+.masthead > .masthead-settings { grid-area: settings; justify-content: flex-start; margin: 0; gap: 4px; }
+
+.masthead h1,
+.screen-short .masthead h1,
+.screen-regular .masthead h1 {
+  font-size: clamp(1.4rem, 6.4vw, 2rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.masthead-settings .lang-btn,
+.masthead-settings .new-btn,
+.decade-filter select {
+  min-block-size: 36px;
+  padding-inline: 8px;
+  font-size: 0.875rem;
+}
+
+/* Small phones hide the page heading visually (above): settings and the score button share one row. */
+@media (max-height: 770px) {
+  .masthead,
+  .screen-short .masthead,
+  .screen-regular .masthead {
+    grid-template-areas: "settings score";
+  }
+
+  .masthead > .kicker { display: none; }
+}
+
+/* Tablets: the masthead lines up with the 560 px game column. */
+@media (min-width: 700px) {
+  .masthead,
+  .screen-short .masthead,
+  .screen-regular .masthead {
+    inline-size: 100%;
+    max-inline-size: 560px;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+}
+
+/* TV: the game area and the masthead take the full width of the page, so both rows line up. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .masthead,
+  .screen-short .masthead,
+  .screen-regular .masthead {
+    max-inline-size: none;
+  }
+
+  .app-shell .sleeve {
+    inline-size: 100%;
+    margin-inline: 0;
+    box-sizing: border-box;
+  }
+
+  .player-stage .video-frame,
+  .sleeve .player-stage .video-frame {
+    inline-size: min(100%, 640px);
+  }
+}
+
+/* The round number sits in our playback screen's status line, so it never covers the song title (seen on
+   375x667 before this change); the space kept above the host card for it is not needed any more. */
+.stage-bar {
+  justify-content: flex-start;
+}
+
+.stage-bar .round-badge {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.stage-bar .play-status {
+  text-align: start;
+}
+
+.app-shell .sleeve > .now-row {
+  padding-block-start: 0;
+}
+
+/* The old equalizer above the host card repeated the one in the playback screen and was a second lilac. */
+.now-row > .visualizer {
+  display: none;
 }

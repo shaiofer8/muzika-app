@@ -3,14 +3,15 @@
 Single coordination file. Update before starting, on handoff, on stop, and at completion.
 
 ## Last updated
-2026-12-28 (Claude Code: viral loop phase 1)
+2026-12-29 (Claude Code: redesign spec v1.0)
 
 ## Active tasks
-- Viral loop v4.0, phase 1 (branch `feat/viral-loop-phase1-card-link`, spec `_bmad-output/specs/spec-viral-loop-phase1`): the result card prints the short deep link to the same songs on two lines (`muzika.sofrimyamim.com` / `/?c=...`), expanded by a head script in `index.html` into the full challenge query with `utm_medium=card`; share measurement params added (`share_clicked` kind/score/card_variant/ms_since_finish, `challenge_link_opened` has_app/medium, `challenge_match_completed` score, medium `card`); Android `LinkGate` accepts `c` (ships with the next Android build). SW cache `muzika-app-v59`. Tests: new `tests/mz320-viral-loop-phase1.test.js` 13/13, `LinkGateTest` 6/6 (JVM). Not checked in a real browser or on a device. Waits for the owner's merge approval.
+- Redesign v1.0 (branch `design/redesign-v1`, spec `_bmad-output/specs/spec-redesign-v1`, notes in `IMPLEMENTATION.md` there): our own playback screen around a visible, small YouTube player (owner decision 2026-12-29, instead of the hidden-player facade, because of YouTube's terms), masthead in one row with quiet settings, round number in the playback status line, gold `#E8A100` only for deep links (card link pill, "open in the app"), quieter loading states, iOS tap prompt after 0.6 s. SW cache `muzika-app-v60`. Tests: fit-screen 120/120; mz201, mz202, mz-208, mz-209 browser suites pass with a local headless Chromium; mz225 and mz230 fail the same way as on `main`. Not checked on a real device. Waits for the owner's merge approval.
 - Open owner decisions from phase 1: a same-round link for plain (non-challenge) games (needs every game to be reproducible, which turns off the recent-songs memory in that game); story and landing card sizes; whether events may carry a challenge id (today: never, by the analytics privacy rule).
 - Uninstall baseline (Play, 7-13 Dec 2026): 30 installs, 20 uninstalls, 60 active devices.
 
 ## Done recently (on `main`)
+- 2026-12-29: viral loop phase 1 (PR #45, SW v59, live): short `/?c=` deep link printed in the card, share measurement params; Android `LinkGate` change ships with the next build.
 - 2026-12-28: viral loop spec v4.0 (PR #44) and redesign spec v1.0 (PR #43), docs only.
 - 2026-12-27: plum and lilac look (PR #42, SW v58, live); share card after the v4.0 mockup (PR #41); game show look (PR #40, replaced by #42).
 - 2026-12-26: cloud Android build in GitHub Actions (PR #38); Play App signing certificate in `assetlinks.json` (PR #39).
@@ -20,8 +21,9 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 ## Branches
 | Branch | Purpose | State |
 |---|---|---|
-| `main` | Live site (muzika.sofrimyamim.com) and song agent pushes | Live, SW `muzika-app-v58` |
-| `feat/viral-loop-phase1-card-link` | Viral loop phase 1: short deep link in the card, share params | Open PR, awaiting owner approval |
+| `main` | Live site (muzika.sofrimyamim.com) and song agent pushes | Live, SW `muzika-app-v59` |
+| `design/redesign-v1` | Redesign v1.0: playback screen, masthead, gold only for deep links | Open PR, awaiting owner approval |
+| `feat/viral-loop-phase1-card-link` | Viral loop phase 1: short deep link in the card, share params | Merged into `main` (PR #45) |
 | `docs/viral-loop-spec-v4`, `docs/redesign-spec-v1`, `design/plum-lilac`, `design/share-card-v4`, `design/gameshow-look`, `ci/android-cloud-build`, `fix/player-inline-size` | Merged work | Merged into `main` |
 | `muzika/local-state-admob-appid` | Older release branch (AdMob ID, TWA cleanup) | Superseded by `main` |
 | `docs/team-workflow` | This file and TEAM_WORKFLOW.md | Pending merge |
@@ -55,7 +57,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 - OAuth client: `C:/Users/shaio/.muzika-oauth.json` (outside repo); its refresh token is currently invalid.
 
 ## Next step
-- Owner: approve or reject the phase 1 PR; check the v15 review result in Play Console.
+- Owner: approve or reject the redesign v1.0 PR; check the v15 review result in Play Console.
 
 ## Codex pause (2026-10-20)
 - Task: final step for Muzika Party (com.muzikaparty.app): verify declarations, then send version 9 for review. Shai authorized this step.
