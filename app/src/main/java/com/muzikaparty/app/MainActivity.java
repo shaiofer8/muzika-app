@@ -27,6 +27,13 @@ import android.widget.LinearLayout;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
@@ -45,7 +52,13 @@ import com.android.installreferrer.api.InstallReferrerStateListener;
 import com.android.installreferrer.api.ReferrerDetails;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -60,6 +73,18 @@ public class MainActivity extends Activity {
     private static final String REFERRER_DONE = "install_referrer_done";
     private static final int MAX_IMAGE_BASE64 = 8 * 1024 * 1024;
     private static final int MAX_TEXT = 2000;
+    // SPEC-viral-loop-phase2 v1.1: how long the first launch waits for the install referrer (was 1500 ms).
+    private static final int REFERRER_WAIT_MS = 2000;
+    // Rewarded and interstitial ads (CAP-3/CAP-4). The page decides when (ads.js: caps, kill switches); the app only
+    // loads and shows, and only when the user's consent allows ads (same check as the banner).
+    private static final Pattern AD_UNIT = Pattern.compile("ca-app-pub-\\d{16}/\\d{10}");
+    private static final Set<String> PLACEMENTS = new HashSet<>(Arrays.asList("hint", "skip", "streak_shield"));
+    private JavaScriptReplyProxy adsReply;
+    private String pendingLate;
+    private InterstitialAd interstitial;
+    private boolean interstitialLoading = false;
+    private final Map<String, RewardedAd> rewarded = new HashMap<>();
+    private final Set<String> rewardedLoading = new HashSet<>();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -115,6 +140,7 @@ public class MainActivity extends Activity {
 
         ownHost = getString(R.string.hostName);
         installShareBridge();
+        installAdsBridge();
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -167,14 +193,16 @@ public class MainActivity extends Activity {
 
     // ---- SPEC-growth-sharing CAP-3/CAP-4: which address opens first ----
     // 1. a challenge link that opened the app; 2. on the very first launch only, the Play Install Referrer
-    // (a challenge that survived the install), waited for at most 1.5 s; 3. the normal start address.
+    // (a challenge that survived the install), waited for at most 2 s; 3. the normal start address.
+    // SPEC-viral-loop-phase2 v1.1: a referrer that comes after the wait is no longer dropped: it goes to the page,
+    // which offers the challenge once without stopping a game. A store click older than 30 days loses its challenge.
     private void startFirstLoad(Intent intent) {
         String fromLink = incomingLink(intent);
         if (fromLink != null) { loadOnce(fromLink); return; }
         final SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (prefs.getBoolean(REFERRER_DONE, false)) { loadOnce(getString(R.string.launchUrl)); return; }
         final Handler main = new Handler(Looper.getMainLooper());
-        main.postDelayed(() -> loadOnce(getString(R.string.launchUrl)), 1500);
+        main.postDelayed(() -> loadOnce(getString(R.string.launchUrl)), REFERRER_WAIT_MS);
         final InstallReferrerClient client;
         try {
             client = InstallReferrerClient.newBuilder(this).build();
@@ -190,7 +218,8 @@ public class MainActivity extends Activity {
                 if (code == InstallReferrerClient.InstallReferrerResponse.OK) {
                     try {
                         ReferrerDetails details = client.getInstallReferrer();
-                        target = LinkGate.fromReferrer(details.getInstallReferrer(), ownHost);
+                        target = LinkGate.fromReferrer(details.getInstallReferrer(), ownHost,
+                                details.getReferrerClickTimestampSeconds(), System.currentTimeMillis() / 1000L);
                     } catch (Exception e) { target = null; }
                 }
                 // Read once per install: a later launch never reopens the same challenge.
@@ -198,8 +227,11 @@ public class MainActivity extends Activity {
                     prefs.edit().putBoolean(REFERRER_DONE, true).apply();
                 }
                 try { client.endConnection(); } catch (Exception e) { /* ignore */ }
-                final String url = target != null ? target : getString(R.string.launchUrl);
-                main.post(() -> loadOnce(url));
+                final String found = target;
+                main.post(() -> {
+                    if (!firstLoadDone) loadOnce(found != null ? found : getString(R.string.launchUrl));
+                    else if (found != null) deliverLate(found);
+                });
             }
 
             @Override
@@ -312,6 +344,136 @@ public class MainActivity extends Activity {
         consentInfo.requestConsentInfoUpdate(this, params,
                 () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, formError -> { }),
                 requestError -> { });
+    }
+
+    // ---- SPEC-viral-loop-phase2 v1.1: channel with ads.js (MuzikaAdsNative) ----
+    // Like the share bridge: registered only for https://<own host> and answered only from the main frame, so the
+    // YouTube frame cannot ask for an ad. Messages are small JSON objects; every answer goes back on the same channel.
+    private void installAdsBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return; // no channel: no new ad formats
+        WebViewCompat.addWebMessageListener(webView, "MuzikaAdsNative",
+                Collections.singleton("https://" + ownHost),
+                (WebView view, WebMessageCompat message, Uri sourceOrigin, boolean isMainFrame, JavaScriptReplyProxy reply) -> {
+                    if (!isMainFrame || sourceOrigin == null || !ownHost.equalsIgnoreCase(sourceOrigin.getHost())) return;
+                    String data = message.getData();
+                    if (data == null || data.length() > 500) return;
+                    try {
+                        JSONObject o = new JSONObject(data);
+                        adsReply = reply; // the newest page that spoke to us
+                        switch (o.optString("type")) {
+                            case "hello": flushLate(); break;
+                            case "interstitial_load": loadInterstitial(o.optString("unit", "")); break;
+                            case "interstitial_show": showInterstitial(); break;
+                            case "rewarded_load": loadRewarded(o.optString("placement", ""), o.optString("unit", "")); break;
+                            case "rewarded_show": showRewarded(o.optString("placement", "")); break;
+                            default: break;
+                        }
+                    } catch (Exception e) { /* malformed message: ignored */ }
+                });
+    }
+
+    private void sendToPage(String type, String key, Object value, String key2, Object value2) {
+        if (adsReply == null) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("type", type);
+            if (key != null) o.put(key, value);
+            if (key2 != null) o.put(key2, value2);
+            adsReply.postMessage(o.toString());
+        } catch (Exception e) { /* the page is gone: nothing to tell */ }
+    }
+
+    private void deliverLate(String url) {
+        pendingLate = url;
+        flushLate();
+    }
+
+    private void flushLate() {
+        if (pendingLate == null || adsReply == null) return;
+        String url = pendingLate;
+        pendingLate = null;
+        sendToPage("late_referrer", "url", url, null, null);
+    }
+
+    private boolean adsAllowed() {
+        return consentInfo != null && consentInfo.canRequestAds();
+    }
+
+    private void loadInterstitial(String unit) {
+        if (!adsAllowed() || !AD_UNIT.matcher(unit).matches()) { sendToPage("interstitial_failed", null, null, null, null); return; }
+        if (interstitial != null) { sendToPage("interstitial_loaded", null, null, null, null); return; }
+        if (interstitialLoading) return;
+        interstitialLoading = true;
+        InterstitialAd.load(this, unit, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
+            @Override
+            public void onAdLoaded(InterstitialAd ad) {
+                interstitialLoading = false;
+                interstitial = ad;
+                sendToPage("interstitial_loaded", null, null, null, null);
+            }
+
+            @Override
+            public void onAdFailedToLoad(LoadAdError error) {
+                interstitialLoading = false;
+                interstitial = null;
+                sendToPage("interstitial_failed", null, null, null, null); // no fill: the page continues silently
+            }
+        });
+    }
+
+    private void showInterstitial() {
+        InterstitialAd ad = interstitial;
+        interstitial = null;
+        if (ad == null || !adsAllowed()) { sendToPage("interstitial_failed", null, null, null, null); return; }
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override
+            public void onAdShowedFullScreenContent() { sendToPage("interstitial_showing", null, null, null, null); }
+
+            @Override
+            public void onAdDismissedFullScreenContent() { sendToPage("interstitial_closed", null, null, null, null); }
+
+            @Override
+            public void onAdFailedToShowFullScreenContent(AdError error) { sendToPage("interstitial_failed", null, null, null, null); }
+        });
+        ad.show(this);
+    }
+
+    private void loadRewarded(String placement, String unit) {
+        if (!PLACEMENTS.contains(placement)) return;
+        if (!adsAllowed() || !AD_UNIT.matcher(unit).matches()) { sendToPage("rewarded_failed", "placement", placement, null, null); return; }
+        if (rewarded.containsKey(placement)) { sendToPage("rewarded_loaded", "placement", placement, null, null); return; }
+        if (rewardedLoading.contains(placement)) return;
+        rewardedLoading.add(placement);
+        RewardedAd.load(this, unit, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+            @Override
+            public void onAdLoaded(RewardedAd ad) {
+                rewardedLoading.remove(placement);
+                rewarded.put(placement, ad);
+                sendToPage("rewarded_loaded", "placement", placement, null, null);
+            }
+
+            @Override
+            public void onAdFailedToLoad(LoadAdError error) {
+                rewardedLoading.remove(placement);
+                rewarded.remove(placement);
+                sendToPage("rewarded_failed", "placement", placement, null, null); // no fill: the page hides the button
+            }
+        });
+    }
+
+    // The reward is earned only when AdMob says so (the ad played to its reward point). Closing early: earned=false.
+    private void showRewarded(String placement) {
+        RewardedAd ad = PLACEMENTS.contains(placement) ? rewarded.remove(placement) : null;
+        if (ad == null || !adsAllowed()) { sendToPage("rewarded_failed", "placement", placement, null, null); return; }
+        final boolean[] earned = {false};
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override
+            public void onAdDismissedFullScreenContent() { sendToPage("rewarded_closed", "placement", placement, "earned", earned[0]); }
+
+            @Override
+            public void onAdFailedToShowFullScreenContent(AdError error) { sendToPage("rewarded_failed", "placement", placement, null, null); }
+        });
+        ad.show(this, rewardItem -> earned[0] = true);
     }
 
     // Called from score.js: the banner is shown only while the score popup is open.

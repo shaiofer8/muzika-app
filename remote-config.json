@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "ads_enabled": true,
+  "rewarded_enabled": false,
+  "interstitial_enabled": true,
+  "landing_enabled": true,
+  "late_challenge_enabled": true,
+  "interstitial_every_n_games": 3,
+  "interstitial_min_seconds_between": 120,
+  "interstitial_max_per_session": 3,
+  "interstitial_skip_first_game": true,
+  "rewarded_daily_cap": 10,
+  "interstitial_unit": "",
+  "rewarded_units": { "hint": "", "skip": "", "streak_shield": "" }
+}
