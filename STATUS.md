@@ -3,10 +3,10 @@
 Single coordination file. Update before starting, on handoff, on stop, and at completion.
 
 ## Last updated
-2026-12-29 (Claude Code: redesign spec v1.0)
+2026-12-29 (Muse: redesign spec v1.1 correction)
 
 ## Active tasks
-- Redesign v1.0 (branch `design/redesign-v1`, spec `_bmad-output/specs/spec-redesign-v1`, notes in `IMPLEMENTATION.md` there): our own playback screen around a visible, small YouTube player (owner decision 2026-12-29, instead of the hidden-player facade, because of YouTube's terms), masthead in one row with quiet settings, round number in the playback status line, gold `#E8A100` only for deep links (card link pill, "open in the app"), quieter loading states, iOS tap prompt after 0.6 s. SW cache `muzika-app-v60`. Tests: fit-screen 120/120; mz201, mz202, mz-208, mz-209 browser suites pass with a local headless Chromium; mz225 and mz230 fail the same way as on `main`. Not checked on a real device. Waits for the owner's merge approval.
+- Redesign v1.0 (branch `design/redesign-v1`, spec `_bmad-output/specs/spec-redesign-v1`, notes in `IMPLEMENTATION.md` there): our own playback screen around a visible, small YouTube player (owner decision 2026-12-29, instead of the hidden-player facade, because of YouTube's terms), masthead in one row with quiet settings, round number in the playback status line, gold `#E8A100` only for deep links (card link pill, "open in the app"), quieter loading states, iOS tap prompt after 0.6 s. SW cache `muzika-app-v60`. Tests: fit-screen 120/120; mz201, mz202, mz-208, mz-209 browser suites pass with a local headless Chromium; mz225 and mz230 fail the same way as on `main`. Not checked on a real device. Merged 29.12 (PR #46); spec corrected to v1.1 (facade cancelled by owner decision 29.12, D2–D4 accepted as limitations, real-device check still open).
 - Open owner decisions from phase 1: a same-round link for plain (non-challenge) games (needs every game to be reproducible, which turns off the recent-songs memory in that game); story and landing card sizes; whether events may carry a challenge id (today: never, by the analytics privacy rule).
 - Uninstall baseline (Play, 7-13 Dec 2026): 30 installs, 20 uninstalls, 60 active devices.
 
@@ -21,8 +21,9 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 ## Branches
 | Branch | Purpose | State |
 |---|---|---|
-| `main` | Live site (muzika.sofrimyamim.com) and song agent pushes | Live, SW `muzika-app-v59` |
-| `design/redesign-v1` | Redesign v1.0: playback screen, masthead, gold only for deep links | Open PR, awaiting owner approval |
+| `main` | Live site (muzika.sofrimyamim.com) and song agent pushes | Live, SW `muzika-app-v60` |
+| `design/redesign-v1` | Redesign v1.0: playback screen, masthead, gold only for deep links | Merged into `main` (PR #46) |
+| `docs/redesign-spec-v1.1` | Redesign spec v1.1: review correction (facade cancelled, D2–D4 accepted, checklist fixed) | Open, awaiting owner review |
 | `feat/viral-loop-phase1-card-link` | Viral loop phase 1: short deep link in the card, share params | Merged into `main` (PR #45) |
 | `docs/viral-loop-spec-v4`, `docs/redesign-spec-v1`, `design/plum-lilac`, `design/share-card-v4`, `design/gameshow-look`, `ci/android-cloud-build`, `fix/player-inline-size` | Merged work | Merged into `main` |
 | `muzika/local-state-admob-appid` | Older release branch (AdMob ID, TWA cleanup) | Superseded by `main` |
