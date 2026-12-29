@@ -1265,6 +1265,8 @@
     if (ch && ch.isChallenge && (ch.role === "recipient" || ch.role === "sender" || ch.role === "daily")) {
       track("challenge_match_completed", { role: ch.role, medium: ch.medium || "none", score: maxScore() });
     }
+    // SPEC-viral-loop-phase2 v1.1 CAP-4: a finished game counts toward the interstitial cap (Android app only).
+    try { if (window.MuzikaAdsFlow) window.MuzikaAdsFlow.gameFinished(); } catch (e) { /* ads never block the game */ }
     showFinale();
     renderHistory();
   }
@@ -1331,7 +1333,12 @@
     finaleCtl = F.render(mEls.finale, summary, {
       lang: uiLang(), achievements: achievements,
       shareFirst: true, shareLabel: t("shareCta"),
-      onReplay: function () { replay(); },
+      // CAP-4: the only interstitial placement is here, after the result screen, when the host starts the next game.
+      onReplay: function () {
+        var flow = window.MuzikaAdsFlow;
+        if (flow && flow.beforeNextGame) { try { flow.beforeNextGame(replay); return; } catch (e) { /* fall through */ } }
+        replay();
+      },
       onShare: function () { shareScore(); }
     });
     if (finaleCtl && finaleCtl.shareButton && finaleCtl.shareButton.parentNode && finaleCtl.el) {

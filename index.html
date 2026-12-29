@@ -135,6 +135,26 @@
   <div class="challenge-banner" id="challengeBanner" role="status" hidden></div>
   <button type="button" class="link-btn challenge-exit" id="challengeExitBtn" hidden data-i18n="challengeExit">משחק רגיל</button>
   <a class="play-in-app" id="playInAppLink" href="https://play.google.com/store/apps/details?id=com.muzikaparty.app" target="_blank" rel="noopener" hidden data-i18n="playInApp">לשחק באפליקציה</a>
+  <!-- SPEC-viral-loop-phase2 CAP-1: a friend's challenge that the app read after the first page had opened. -->
+  <div class="late-challenge" id="lateChallenge" role="status" hidden>
+    <span class="late-challenge-text" id="lateChallengeText" data-i18n="lateChallengeText">הגיע איתך אתגר מחבר. לשחק על אותם שירים?</span>
+    <button type="button" class="link-btn late-challenge-play" id="lateChallengePlay" data-i18n="lateChallengePlay">לשחק באתגר</button>
+    <button type="button" class="late-challenge-close" id="lateChallengeClose" data-i18n-aria="lateChallengeClose" aria-label="סגירה">×</button>
+  </div>
+  <!-- SPEC-viral-loop-phase2 CAP-2: a challenge link opened on a desktop computer. -->
+  <div class="landing-overlay" id="challengeLanding" hidden>
+    <div class="landing-card" role="dialog" aria-modal="true" aria-labelledby="landingTitle">
+      <img class="landing-image" src="og-image.png" alt="" width="1200" height="630" />
+      <h2 class="landing-title" id="landingTitle" data-i18n="landingTitle">קיבלתם אתגר במוזיקה</h2>
+      <p class="landing-beat" id="landingBeat"></p>
+      <button type="button" class="landing-here" id="landingPlayHere" data-i18n="landingPlayHere">לשחק כאן</button>
+      <div class="landing-phone">
+        <canvas class="landing-qr" id="landingQr" width="200" height="200" aria-hidden="true"></canvas>
+        <p class="landing-scan" data-i18n="landingScan">סרקו בטלפון כדי לשחק שם</p>
+        <a class="landing-store" id="landingStore" href="https://play.google.com/store/apps/details?id=com.muzikaparty.app" target="_blank" rel="noopener" data-i18n="landingStore">להוריד מ־Google Play</a>
+      </div>
+    </div>
+  </div>
 
 
   <div class="modal-overlay" id="langOverlay" hidden>
@@ -350,6 +370,7 @@
 
   <script src="i18n.js"></script>
   <script src="analytics.js"></script>
+  <script src="ads.js"></script>
   <script src="markets.js"></script>
   <script src="challenge.js"></script>
   <script src="musicProvider.js"></script>

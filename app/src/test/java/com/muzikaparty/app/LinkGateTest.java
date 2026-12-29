@@ -1,7 +1,9 @@
 package com.muzikaparty.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -52,5 +54,26 @@ public class LinkGateTest {
                 LinkGate.fromIncoming("https://muzika.sofrimyamim.com/?c=21i3v9.HE.1", H));
         assertEquals("https://muzika.sofrimyamim.com/?source=pwa&seed=9&utm_source=share&utm_medium=card&ir=1",
                 LinkGate.fromReferrer("seed=9&utm_source=share&utm_medium=card", H));
+    }
+
+    // SPEC-viral-loop-phase2 v1.1: a challenge is valid for 30 days from the store click; the source stays.
+    @Test public void oldReferrerDropsTheChallengeButKeepsTheSource() {
+        long now = 1_800_000_000L, day = 24 * 60 * 60;
+        String ref = "seed=9&lang=it&v=1&b=12&utm_source=share&utm_medium=card";
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa&seed=9&lang=it&v=1&b=12&utm_source=share&utm_medium=card&ir=1",
+                LinkGate.fromReferrer(ref, H, now - 29 * day, now));
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa&utm_source=share&utm_medium=card&ir=1",
+                LinkGate.fromReferrer(ref, H, now - 31 * day, now));
+        assertNull(LinkGate.fromReferrer("seed=9&lang=it&v=1", H, now - 31 * day, now));
+        // unknown click time (0): the challenge is kept
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa&seed=9&lang=it&v=1&b=12&utm_source=share&utm_medium=card&ir=1",
+                LinkGate.fromReferrer(ref, H, 0L, now));
+    }
+
+    @Test public void hasChallengeReadsTheBuiltAddress() {
+        assertTrue(LinkGate.hasChallenge("https://muzika.sofrimyamim.com/?source=pwa&seed=9&ir=1"));
+        assertTrue(LinkGate.hasChallenge("https://muzika.sofrimyamim.com/?source=pwa&c=21i3v9.he.1&ir=1"));
+        assertFalse(LinkGate.hasChallenge("https://muzika.sofrimyamim.com/?source=pwa&utm_source=share&utm_medium=card&ir=1"));
+        assertFalse(LinkGate.hasChallenge(null));
     }
 }

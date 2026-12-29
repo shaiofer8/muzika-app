@@ -96,7 +96,13 @@
     daily_started: {},
     play_in_app_clicked: {},
     market_detected: { method: ["link", "choice", "device", "default", "none"] },
-    market_switched: { from_market: "s", to_market: "s" }
+    market_switched: { from_market: "s", to_market: "s" },
+    // SPEC-viral-loop-phase2 v1.1 (spec v4.0 appendix B): desktop landing view, and the two ad formats. Only the
+    // placement and the outcome; never a song, a seed or a link.
+    landing_shown: {},
+    landing_action: { action: ["store", "here"] },
+    ad_interstitial_shown: { placement: ["between_rounds"] },
+    ad_rewarded_shown: { placement: ["hint", "skip", "streak_shield"], completed: "b" }
   };
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };

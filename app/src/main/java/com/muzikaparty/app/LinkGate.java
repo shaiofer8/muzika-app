@@ -42,11 +42,36 @@ final class LinkGate {
      * Returns the address to open once (with ir=1), or null when it carries nothing of ours.
      */
     static String fromReferrer(String referrer, String host) {
+        return fromReferrer(referrer, host, 0L, 0L);
+    }
+
+    /** SPEC-viral-loop-phase2 v1.1: a challenge is valid for 30 days from the store click. */
+    static final long CHALLENGE_TTL_SECONDS = 30L * 24 * 60 * 60;
+    private static final String[] CHALLENGE_KEYS = {"seed", "lang", "v", "n", "d", "k", "b", "m", "c"};
+
+    /**
+     * Same as above, with the click time of the referrer (referrerClickTimestampSeconds) and the current time.
+     * A click older than 30 days drops the challenge keys and keeps the source (utm_*), so the install is still
+     * attributed. A click time of 0 (unknown) keeps the challenge.
+     */
+    static String fromReferrer(String referrer, String host, long clickSeconds, long nowSeconds) {
         if (referrer == null || host == null || referrer.length() > 1000) return null;
         Map<String, String> q = parseQuery(referrer);
+        if (clickSeconds > 0 && nowSeconds - clickSeconds > CHALLENGE_TTL_SECONDS) {
+            for (String k : CHALLENGE_KEYS) q.remove(k);
+        }
         boolean ours = q.containsKey("seed") || q.containsKey("c") || (q.containsKey("utm_medium") && "share".equals(q.get("utm_source")));
         if (!ours) return null;
         return build(host, q, true);
+    }
+
+    /** True when an address that fromReferrer built still opens a challenge. */
+    static boolean hasChallenge(String url) {
+        if (url == null) return false;
+        int i = url.indexOf('?');
+        if (i < 0) return false;
+        Map<String, String> q = parseQuery(url.substring(i + 1));
+        return q.containsKey("seed") || q.containsKey("c");
     }
 
     private static String build(String host, Map<String, String> q, boolean installed) {

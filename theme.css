@@ -683,3 +683,41 @@
     border: 1px solid ButtonText;
   }
 }
+
+/* SPEC-viral-loop-phase2 v1.1: late challenge offer (CAP-1) and the desktop landing view (CAP-2). */
+:root .late-challenge {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  margin: 8px auto; padding: 10px 14px; max-inline-size: 560px; box-sizing: border-box;
+  border-radius: var(--mz-radius-small, 18px); background: var(--mz-raised, #2a2231); color: var(--mz-text, #f5f0fa);
+  border: 1px solid var(--mz-line-strong, #6e6082);
+}
+:root .late-challenge[hidden] { display: none; }
+:root .late-challenge-text { flex: 1 1 200px; overflow-wrap: anywhere; }
+:root .late-challenge-play { min-block-size: 44px; padding: 8px 16px; border-radius: 999px; background: var(--mz-gold, #e8a100); color: var(--mz-on-gold, #1b0f3d); font-weight: 700; border: 0; }
+:root .late-challenge-close { min-inline-size: 44px; min-block-size: 44px; background: transparent; color: var(--mz-muted, #b3a8c0); border: 0; font-size: 1.4rem; cursor: pointer; }
+:root .landing-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; box-sizing: border-box; background: rgba(20, 16, 23, 0.92); overflow: auto;
+}
+:root .landing-overlay[hidden] { display: none; }
+:root .landing-card {
+  inline-size: min(560px, 100%); padding: 24px; box-sizing: border-box; text-align: center;
+  border-radius: var(--mz-radius, 28px); background: var(--mz-surface, #1e1823); color: var(--mz-text, #f5f0fa);
+  border: 1px solid var(--mz-line, #352b3d); font-family: var(--mz-font, sans-serif);
+}
+:root .landing-image { display: block; inline-size: 100%; block-size: auto; border-radius: var(--mz-radius-small, 18px); }
+:root .landing-title { margin: 18px 0 8px; font-size: 1.6rem; line-height: 1.25; overflow-wrap: anywhere; }
+:root .landing-beat { margin: 0 0 16px; color: var(--mz-muted, #b3a8c0); overflow-wrap: anywhere; }
+:root .landing-here {
+  min-block-size: 48px; padding: 12px 28px; border-radius: 999px; border: 0; cursor: pointer; font: inherit; font-weight: 700;
+  background: var(--mz-accent, #c9b6ff); color: var(--mz-on-accent, #1a1320);
+}
+:root .landing-here:focus-visible, :root .landing-store:focus-visible { outline: 3px solid var(--mz-focus, #fff); outline-offset: 3px; }
+:root .landing-phone { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+:root .landing-qr { inline-size: 160px; block-size: 160px; background: #fff; border-radius: 12px; image-rendering: pixelated; }
+:root .landing-qr[hidden] { display: none; }
+:root .landing-scan { margin: 0; color: var(--mz-muted, #b3a8c0); }
+:root .landing-store {
+  display: inline-block; min-block-size: 44px; padding: 10px 18px; box-sizing: border-box; border-radius: 999px;
+  background: var(--mz-gold, #e8a100); color: var(--mz-on-gold, #1b0f3d); font-weight: 700; text-decoration: none;
+}

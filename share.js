@@ -150,6 +150,14 @@
     return PLAY_URL + "&referrer=" + encodeURIComponent(parts.join("&"));
   }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  // SPEC-viral-loop-phase2 v1.1 row 3: "desktop" means no phone or tablet at all: not Android, not iPhone/iPad/iPod,
+  // no "Mobile" in the user agent, and not iPadOS (which reports "Macintosh" but has a touch screen).
+  function isDesktop(ua, touchPoints) {
+    ua = String(ua || "");
+    if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(ua)) return false;
+    if (/Macintosh/i.test(ua) && touchPoints > 1) return false;
+    return ua.length > 0;
+  }
 
   // תוכן ההודעה: קישור אינטרנט קנוני (עובד גם ב-iOS/דסקטופ) + אפשרות חנות לאנדרואיד.
   function inviteText() {
@@ -168,6 +176,7 @@
     challengeText: challengeText,
     tagLink: tagLink,
     playLink: playLink,
+    isDesktop: isDesktop,
     PLAY_URL: PLAY_URL,
     WEB_URL: WEB_URL
   };
@@ -185,6 +194,56 @@
     a.href = playLink(ch.medium || "challenge", link);
     a.hidden = false;
     a.addEventListener("click", function () { track("play_in_app_clicked"); });
+  })();
+
+  // SPEC-viral-loop-phase2 v1.1 CAP-2: a challenge link opened on a desktop computer shows a landing view first:
+  // the score to beat, "play here" (main, people also play on a computer that is plugged into the TV), a QR code for
+  // the phone and the Play button with the challenge in its referrer. Phones, iPhone included, keep today's behaviour.
+  (function landing() {
+    var box = document.getElementById("challengeLanding");
+    var ch = window.MuzikaChallenge;
+    if (!box || !ch || !ch.isChallenge || ch.role !== "recipient" || !ch.makeLink) return;
+    var cfg = window.MuzikaAdsFlow && window.MuzikaAdsFlow.config ? window.MuzikaAdsFlow.config() : null;
+    if (cfg && cfg.landing_enabled === false) return;
+    if (window.MuzikaAds || window.MuzikaShareNative) return; // inside the Android app
+    var nav = typeof navigator !== "undefined" ? navigator : {};
+    if (!isDesktop(nav.userAgent || "", nav.maxTouchPoints || 0)) return;
+    var link = ch.makeLink({ seed: ch.seed, lang: ch.lang, pool: ch.linkPool, decade: ch.decade, newMode: ch.newMode, beat: ch.beat, market: ch.market });
+    function fill() {
+      var beat = document.getElementById("landingBeat");
+      if (beat) {
+        var txt = ch.beat !== null ? t("landingBeat") : "";
+        beat.textContent = txt && txt !== "landingBeat" ? txt.replace("{b}", String(ch.beat)) : "";
+        beat.hidden = !beat.textContent;
+      }
+      var store = document.getElementById("landingStore");
+      if (store) {
+        store.href = playLink(ch.medium || "challenge", link);
+        store.addEventListener("click", function () { track("landing_action", { action: "store" }); });
+      }
+      var canvas = document.getElementById("landingQr");
+      var Q = window.MuzikaQR;
+      var qr = Q && canvas && canvas.getContext ? Q.encode(tagLink(link, "qr"), { ecl: "M" }) : null;
+      if (qr) {
+        var px = Math.max(2, Math.floor(200 / (qr.size + 8)));
+        canvas.width = canvas.height = (qr.size + 8) * px;
+        try { Q.draw(canvas.getContext("2d"), qr, 0, 0, px, { dark: "#141017", light: "#ffffff", quiet: 4 }); } catch (e) { canvas.hidden = true; }
+      } else if (canvas) canvas.hidden = true;
+      var here = document.getElementById("landingPlayHere");
+      if (here) {
+        here.addEventListener("click", function () {
+          box.hidden = true;
+          document.body.classList.remove("modal-open");
+          track("landing_action", { action: "here" });
+        });
+      }
+      box.hidden = false;
+      document.body.classList.add("modal-open");
+      track("landing_shown", {});
+      if (here && here.focus) here.focus();
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fill);
+    else fill();
   })();
 
   var btn = document.getElementById("shareBtn");
