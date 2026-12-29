@@ -41,4 +41,16 @@ public class LinkGateTest {
         assertNull(LinkGate.fromReferrer("", H));
         assertNull(LinkGate.fromReferrer(null, H));
     }
+
+    // SPEC-viral-loop-phase1: the short link printed in the result card reaches the page, which expands it.
+    @Test public void shortCardLinkPassesWithItsOwnFormat() {
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa&c=21i3v9.he.1.nds.bc.mIL",
+                LinkGate.fromIncoming("https://muzika.sofrimyamim.com/?c=21i3v9.he.1.nds.bc.mIL", H));
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa",
+                LinkGate.fromIncoming("https://muzika.sofrimyamim.com/?c=21i3v9.he.1.x%3Cscript%3E", H));
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa",
+                LinkGate.fromIncoming("https://muzika.sofrimyamim.com/?c=21i3v9.HE.1", H));
+        assertEquals("https://muzika.sofrimyamim.com/?source=pwa&seed=9&utm_source=share&utm_medium=card&ir=1",
+                LinkGate.fromReferrer("seed=9&utm_source=share&utm_medium=card", H));
+    }
 }

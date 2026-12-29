@@ -495,7 +495,9 @@
     var activeLink = ch && ch.activeLink ? ch.activeLink({ beat: maxScore() }) : null;
     var kind = activeLink ? (ch.role === "daily" ? "daily" : "challenge") : "plain";
     var link = activeLink || (core ? core.WEB_URL : "");
-    return C.model({ t: t, lang: uiLang(), groups: groups, showNames: cardNamesOn(), songs: songsPlayed(), link: link, kind: kind });
+    // SPEC-viral-loop-phase1 CAP-1: the picture prints the short form of the same challenge link.
+    var shortLink = activeLink && ch.shortFromLink ? ch.shortFromLink(activeLink) : null;
+    return C.model({ t: t, lang: uiLang(), groups: groups, showNames: cardNamesOn(), songs: songsPlayed(), link: link, shortLink: shortLink, kind: kind });
   }
   function mediumOf(m) { return m.kind === "daily" ? "daily" : "score"; }
   function qrLink(m) { var core = window.MuzikaShareCore; return core && core.tagLink ? core.tagLink(m.link, "qr") : m.link; }
@@ -514,12 +516,14 @@
     var C = window.MuzikaShareCard;
     if (!C) return Promise.resolve(null);
     var withQr = Object.assign({}, m, { link: qrLink(m) });
-    withQr.linkText = m.linkText; // the picture shows the clean address; the QR carries utm_medium=qr
+    withQr.linkText = m.linkText; // the picture prints the short link (or the site); the QR carries the full link with utm_medium=qr
     return C.toBlob(document, withQr).catch(function () { return null; });
   }
 
   var scoreBusy = false;
   var scoreFallbackText = "";
+  var CARD_VARIANT = "plum_v4"; // the card design in use; a new design or an experiment gets a new token (analytics.js)
+  var matchDoneAt = null;       // when the last match ended, for the seconds from the result to the share tap
 
   // Last-resort manual panel (never auto-opens WhatsApp): the user copies, or taps WhatsApp deliberately.
   function showScoreFallback(text) {
@@ -543,20 +547,23 @@
     // The message link is tagged as a score share (SPEC-funnel-attribution); the card image shows the clean link.
     var sentLink = core.tagLink ? core.tagLink(m.link, mediumOf(m)) : m.link;
     var message = m.link ? m.message.replace(m.link, sentLink) : m.message;
+    // SPEC-viral-loop-phase1 CAP-2: what was shared and how fast after the game ended. Numbers and fixed tokens only.
+    var clickParams = { kind: m.kind, score: m.top, card_variant: CARD_VARIANT };
+    if (matchDoneAt !== null) { var ms = Date.now() - matchDoneAt; if (ms >= 0 && ms <= 3600000) clickParams.ms_since_finish = ms; }
     var bridge = core.hasBridge && core.hasBridge();
     var canNative = typeof navigator.share === "function";
     var cardPromise = (bridge || canNative) ? cardBlob(m) : Promise.resolve(null);
     var sharePromise = cardPromise.then(function (blob) {
       if (bridge) {
         return blobToBase64(blob).then(function (b64) {
-          return core.run({ source: "score", text: message, imageBase64: b64, showFallback: showScoreFallback });
+          return core.run({ source: "score", text: message, imageBase64: b64, showFallback: showScoreFallback, clickParams: clickParams });
         });
       }
       var files = [];
       if (blob && typeof File === "function") {
         try { files = [new File([blob], "muzika-score.png", { type: "image/png" })]; } catch (e) { files = []; }
       }
-      return core.run({ source: "score", text: message, files: files, showFallback: showScoreFallback });
+      return core.run({ source: "score", text: message, files: files, showFallback: showScoreFallback, clickParams: clickParams });
     }).then(function (outcome) {
       var status = document.getElementById("scoreShareStatus");
       if (status) status.textContent = outcome === "copied" ? t("shareCopied") : "";
@@ -1244,6 +1251,7 @@
 
   function onMatchComplete() {
     state.matchDone = true;
+    matchDoneAt = Date.now();
     saveState();
     // Persist the winning point before consuming the active session. Never complete stale data.
     if (sessionStore) {
@@ -1255,7 +1263,7 @@
     }
     var ch = typeof window !== "undefined" ? window.MuzikaChallenge : null;
     if (ch && ch.isChallenge && (ch.role === "recipient" || ch.role === "sender" || ch.role === "daily")) {
-      track("challenge_match_completed", { role: ch.role, medium: ch.medium || "none" });
+      track("challenge_match_completed", { role: ch.role, medium: ch.medium || "none", score: maxScore() });
     }
     showFinale();
     renderHistory();

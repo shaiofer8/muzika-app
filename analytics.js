@@ -43,7 +43,9 @@
     team_point: { source: "s", teams: "n" },
     // sharing (MZ-102 outcomes). None of these claims delivery: "native_resolved" only means the OS share
     // sheet promise resolved, and "fallback_opened" only means the user deliberately opened WhatsApp.
-    share_clicked: { source: ["invite", "score", "challenge"] },
+    // SPEC-viral-loop-phase1 CAP-2 (spec v4.0 appendix B, share_clicked: score, cardVariant): on a result-card share
+    // also the kind of card, the winning score, the card design and the ms from the result to the tap.
+    share_clicked: { source: ["invite", "score", "challenge"], kind: ["challenge", "daily", "plain"], score: "n", card_variant: ["plum_v4"], ms_since_finish: "n" },
     share_native_resolved: { source: ["invite", "score", "challenge"] },
     share_cancelled: { source: ["invite", "score", "challenge"] },
     share_native_failed: { source: ["invite", "score", "challenge"] },
@@ -55,7 +57,9 @@
     // No seed, language, pool size, names, scores or song data are ever sent.
     challenge_created: {},
     challenge_started: { role: ["sender"] },
-    challenge_link_opened: { same_setup: ["yes", "no"] },
+    // SPEC-viral-loop-phase1 CAP-2 (appendix B challenge_opened: hasApp): opened in the Android app or a browser, and
+    // which link brought it (card = the short link printed in the picture). Still no seed or challenge id.
+    challenge_link_opened: { same_setup: ["yes", "no"], has_app: "b", medium: ["invite", "score", "challenge", "qr", "daily", "card", "none"] },
     challenge_exit_normal: {},
     // playback recovery (MZ-103)
     playback_retry: { state: ["retry", "offline", "unavailable", "loading", "playing", "idle", "empty"] },
@@ -87,8 +91,8 @@
     link_copied: { source: ["invite", "score", "challenge"] },
     qr_shown: { kind: ["challenge", "daily", "plain"] },
     card_names_toggled: { enabled: "b" },
-    install_attributed: { medium: ["invite", "score", "challenge", "qr", "daily", "none"], has_challenge: "b" },
-    challenge_match_completed: { role: ["recipient", "sender", "daily"], medium: ["invite", "score", "challenge", "qr", "daily", "none"] },
+    install_attributed: { medium: ["invite", "score", "challenge", "qr", "daily", "card", "none"], has_challenge: "b" },
+    challenge_match_completed: { role: ["recipient", "sender", "daily"], medium: ["invite", "score", "challenge", "qr", "daily", "card", "none"], score: "n" },
     daily_started: {},
     play_in_app_clicked: {},
     market_detected: { method: ["link", "choice", "device", "default", "none"] },

@@ -52,11 +52,17 @@
 
   // Outcomes: native_resolved | cancelled | copied | fallback_shown | unknown.
   // "native_resolved" only means the share sheet promise resolved — not that anyone received anything.
-  // ctx: { source, text (full message incl. link), url, title, files, showFallback(text) }
+  // ctx: { source, text (full message incl. link), url, title, files, showFallback(text), clickParams }
   function run(ctx) {
     var source = ctx.source || "invite";
     var base = { source: source };
-    track("share_clicked", base);
+    // SPEC-viral-loop-phase1 CAP-2: extra facts on the tap only (kind of card, winning score, card design, ms since
+    // the result). analytics.js keeps only allowlisted keys of the right type.
+    var click = { source: source };
+    if (ctx.clickParams && typeof ctx.clickParams === "object") {
+      Object.keys(ctx.clickParams).forEach(function (k) { if (k !== "source") click[k] = ctx.clickParams[k]; });
+    }
+    track("share_clicked", click);
 
     var nb = bridge();
     if (nb) {
@@ -114,7 +120,7 @@
 
   // SPEC-funnel-attribution CAP-1: every link we put in a message says where it came from
   // (utm_source=share, utm_medium=invite|score|challenge). Only the source is marked: no ids, names or scores.
-  var MEDIUMS = { invite: 1, score: 1, challenge: 1, qr: 1, daily: 1 };
+  var MEDIUMS = { invite: 1, score: 1, challenge: 1, qr: 1, daily: 1, card: 1 };
   function tagLink(link, medium) {
     if (!has(MEDIUMS, medium)) return link;
     try {

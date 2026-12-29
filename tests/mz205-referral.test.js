@@ -327,10 +327,11 @@ test("37 real analytics: challenge intent vs result pass the allowlist, extras (
   var before = e.win.dataLayer.length; A.track("challenge_started", { role: "recipient" });
   assert.ok(JSON.stringify(Array.from(e.win.dataLayer[e.win.dataLayer.length - 1] || [])).indexOf("recipient") === -1 || e.win.dataLayer.length >= before);
 });
-test("38 recipient opening a link emits challenge_link_opened once, with only same_setup", function () {
+test("38 recipient opening a link emits challenge_link_opened once, with same_setup, has_app and medium only (no seed/lang/ids)", function () {
   var e = boot({ search: "?seed=21&v=1&n=60&lang=en" }); e.init(); e.win.MuzikaApp.reload(SONGS(60));
   var ev = e.events.filter(function (x) { return x.name === "challenge_link_opened"; });
-  assert.strictEqual(ev.length, 1); assert.strictEqual(JSON.stringify(ev[0].params), JSON.stringify({ same_setup: "yes" }));
+  // SPEC-viral-loop-phase1 CAP-2 added has_app and medium (spec v4.0 appendix B challenge_opened: hasApp).
+  assert.strictEqual(ev.length, 1); assert.strictEqual(JSON.stringify(ev[0].params), JSON.stringify({ same_setup: "yes", has_app: false, medium: "none" }));
 });
 test("39 no challenge_* analytics in a normal game", function () {
   var e = boot({}); e.init(); e.next(); assert.strictEqual(e.names().filter(function (n) { return /^challenge_/.test(n); }).length, 0);
