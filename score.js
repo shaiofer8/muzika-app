@@ -413,6 +413,7 @@
     els.targetSelect.disabled = !!live;
     els.popupRematch.disabled = !state.configured;
     els.targetSelect.value = String(state.target);
+    if (typeof placeMidShare === "function") placeMidShare();
   }
 
   function buildTargetOptions() {
@@ -717,12 +718,15 @@
   }
   function saveMidSharePrefs(p) { try { window.localStorage.setItem(MID_SHARE_KEY, JSON.stringify(p)); } catch (e) { /* best effort */ } }
   function hideMidShare() {
-    if (midShareEl) midShareEl.hidden = true;
+    if (!midShareEl) return;
+    midShareEl.hidden = true;
+    placeMidShare();
   }
   function buildMidShare() {
     if (midShareEl) return midShareEl;
-    // Inside the match strip, beside "undo" (CSS puts it first): the row already exists once a point is scored, so
-    // the strip does not push "next" down the screen.
+    // Inside the match strip, in the free space beside "undo" (placeMidShare): the row already exists once a point is
+    // scored, so the strip does not push "next" down the screen, and "undo" never moves (a wrong point is undone
+    // right after a +1, exactly when the strip appears).
     var anchor = els.strip;
     if (!anchor || typeof anchor.appendChild !== "function") return null;
     var box = document.createElement("div");
@@ -769,8 +773,22 @@
     if (!midShareEl) return;
     midShareEl.setAttribute("aria-label", t("midShareBtn"));
     midShareLabel.textContent = t("midShareBtn");
+    midShareLabel.parentNode.title = t("midShareBtn");
     midShareCloseBtn.setAttribute("aria-label", t("midShareClose"));
     midShareCloseBtn.title = t("midShareClose");
+  }
+  // "undo" sits at the start of the row when the row has no status text, and at its end when it has one (the status
+  // fills the space before it). So the strip either takes the free space after "undo", or takes the status's place
+  // for as long as it shows (the status comes back with it gone). Either way "undo" keeps its exact place, in RTL and
+  // LTR, and the row keeps its height (the strip is never taller than "undo").
+  function placeMidShare() {
+    if (!midShareEl || !midShareEl.style) return;
+    var status = els.statusText && els.statusText.parentNode;
+    var hasStatus = !!status && status !== els.strip && !!els.statusText.textContent;
+    var on = !midShareEl.hidden;
+    midShareEl.style.order = hasStatus ? "-1" : "1";
+    midShareEl.setAttribute("data-place", hasStatus ? "status" : "after-undo");
+    if (hasStatus) status.hidden = on;
   }
   function maybeOfferMidShare() {
     if (midShareOffered || state.matchDone || maxScore() < 1) return;
@@ -785,6 +803,7 @@
     midShareSongs = 0;
     labelMidShare();
     box.hidden = false;
+    placeMidShare();
     track("share_offer_shown", { moment: "midgame", round_index: round });
   }
   // The host usually taps +1 and then "next" right away, so the strip stays through the next song and goes when the

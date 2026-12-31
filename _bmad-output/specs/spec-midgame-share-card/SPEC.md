@@ -22,6 +22,12 @@ group is still playing.
     beside "undo" (the row already exists once a point is scored, so "next" does not move):
     a share button ("Share the score so far") and a close button. It never covers the player, the song or the +1
     buttons, takes no focus, and plays no sound.
+  - **undo never moves:** the strip appears right after a +1, exactly when a host may want to undo a wrong point, so
+    "undo" and "next" keep their exact place (RTL and LTR, iPhone SE, the longest translations). With no status line in
+    the row the strip takes the free space after "undo"; with a status line ("Match 2", target) the strip takes the
+    status line's place while it shows, and the status line comes back when it goes. The strip is one line, the height
+    of "undo", and a long label ends with "…" (its full text is the button's title). Checked by MZ-351 (browser) and
+    VM case 46.
   - **when, and why then:** a +1 is the moment the host is already looking at the phone and the group just reacted; by
     the fifth song there is a score worth showing and the group has settled into the game. Showing it as a song starts
     would compete with listening.

@@ -2370,10 +2370,12 @@ body[data-play-state="playing"] .stage-eq > span:nth-child(4) { animation-delay:
 
 /* SPEC-midgame-share-card: the quiet offer under the team bar. Plum tokens only (gold stays for deep links). */
 .mid-share[hidden] { display: none; }
-.mid-share { order: -1; flex: 1 1 200px; min-inline-size: 0; display: flex; align-items: center; gap: 2px; margin: 0; padding: 0 2px; border-radius: 999px; background: var(--accent-wash, rgba(201,182,255,0.12)); border: 1px solid var(--mz-line, #352b3d); max-inline-size: 100%; box-sizing: border-box; }
-.mid-share-btn { flex: 1; min-inline-size: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--mz-accent, #c9b6ff); font: inherit; font-weight: 600; font-size: 0.9375rem; cursor: pointer; overflow-wrap: anywhere; text-align: center; }
+/* Order is set by score.js (placeMidShare) so that "undo" never moves; flex-basis 0 lets it shrink instead of wrapping. */
+.mid-share { flex: 1 1 0; min-inline-size: 0; block-size: 44px; display: flex; align-items: center; gap: 2px; margin: 0; padding: 0 2px; border-radius: 999px; background: var(--accent-wash, rgba(201,182,255,0.12)); box-shadow: inset 0 0 0 1px var(--mz-line, #352b3d); max-inline-size: 100%; box-sizing: border-box; }
+.mid-share-btn { flex: 1; min-inline-size: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; block-size: 44px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--mz-accent, #c9b6ff); font: inherit; font-weight: 600; font-size: 0.9375rem; cursor: pointer; text-align: center; }
+.mid-share-label { min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mid-share-btn .mz-ico { inline-size: 20px; block-size: 20px; }
-.mid-share-close { flex: none; min-inline-size: 44px; min-block-size: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--mz-muted, #b3a8c0); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.mid-share-close { flex: none; min-inline-size: 44px; block-size: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--mz-muted, #b3a8c0); font-size: 1.4rem; line-height: 1; cursor: pointer; }
 .mid-share-btn:focus-visible, .mid-share-close:focus-visible { outline: 2px solid var(--mz-focus, #fff); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .mid-share:not([hidden]) { animation: mid-share-in 0.25s ease-out; } }
 @keyframes mid-share-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

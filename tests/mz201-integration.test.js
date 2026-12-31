@@ -583,6 +583,22 @@ test("45 mid-game card wording: leads/level before the end, won/tie after; popup
   await p.g.MuzikaScore.share(); await p.flush();
   assert.strictEqual(p.events().find((x) => x.name === "share_clicked").params.moment, "popup");
 });
+test("46 mid-game share strip never moves undo: after undo with no status line, in the status's place with one", () => {
+  const e = midEnv(); const C = e.g.MuzikaMatchCore;
+  for (let i = 0; i < 5; i++) e.next();
+  C.changeScore(0, 1);
+  assert.strictEqual(e.strip().style.order, "1"); assert.strictEqual(e.strip().getAttribute("data-place"), "after-undo");
+  const a = midEnv(); const A = a.g.MuzikaMatchCore;
+  const status = { hidden: false, children: [] }; a.els.matchStatusText.parentNode = status; // the status line's own box
+  A.requestRematch(() => true); // "Match 2" in the status line
+  for (let i = 0; i < 5; i++) a.next();
+  A.changeScore(0, 1);
+  assert.ok(a.els.matchStatusText.textContent.length > 0);
+  assert.strictEqual(a.strip().style.order, "-1"); assert.strictEqual(a.strip().getAttribute("data-place"), "status");
+  assert.strictEqual(status.hidden, true, "the strip takes the status's place while it shows");
+  a.strip().children[1].click();
+  assert.strictEqual(status.hidden, false, "the status comes back when the strip goes");
+});
 test("40 no real network: gtag script is the only external script reference (existing, unchanged); no new provider/endpoint in code", () => {
   const code = ["app.js", "musicProvider.js", "analytics.js", "score.js", "share.js", "challenge.js", "lang.js"].map(read).join("\n");
   const urls = (code.match(/https?:\/\/[^"' )`]+/g) || []).map((u) => u.replace(/[?#].*$/, ""));
