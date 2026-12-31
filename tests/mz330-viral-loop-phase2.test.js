@@ -240,13 +240,13 @@ test("isDesktop: phones and tablets keep today's behaviour, iPhone included", fu
 });
 
 // ---- static wiring ----
-test("wiring: index.html, service worker v61, analytics allowlist, score.js, i18n in 15 languages", function () {
+test("wiring: index.html, service worker v61 or later, analytics allowlist, score.js, i18n in 15 languages", function () {
   var html = read("index.html"), sw = read("service-worker.js");
   assert.ok(html.indexOf('<script src="ads.js"></script>') > html.indexOf('<script src="analytics.js"></script>'));
   ["lateChallenge", "lateChallengePlay", "challengeLanding", "landingQr", "landingStore", "landingPlayHere"].forEach(function (id) {
     assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
   });
-  assert.ok(/const CACHE_NAME = "muzika-app-v61";/.test(sw));
+  var swv = /const CACHE_NAME = "muzika-app-v(\d+)";/.exec(sw); assert.ok(swv && Number(swv[1]) >= 61, "service worker v61 or later");
   assert.ok(sw.indexOf('"/ads.js"') !== -1, "ads.js precached");
   assert.ok(sw.indexOf("remote-config") === -1, "remote config is never cached by the worker");
   var an = read("analytics.js");

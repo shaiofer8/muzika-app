@@ -226,9 +226,9 @@ function analyticsEnv() {
   vm.runInContext(read("analytics.js"), ctx, { filename: "analytics.js" });
   return win.MuzikaAnalytics;
 }
-test("allowlist: match_started keeps only teams (number) and a known mode; taxonomy v2", function () {
+test("allowlist: match_started keeps only teams (number) and a known mode; taxonomy v3", function () {
   var A = analyticsEnv();
-  assert.strictEqual(A.taxonomyVersion, 2);
+  assert.strictEqual(A.taxonomyVersion, 3);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(A.sanitize("match_started", { teams: 3, mode: "timed", names: ["x"], seed: 5 }))), { teams: 3, mode: "timed" });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(A.sanitize("match_started", { teams: "3", mode: "karaoke" }))), {});
   ["classic", "artist", "year", "decade", "timed", "tournament"].forEach(function (m) {
@@ -245,7 +245,7 @@ test("funnel report reads v2 events and gives started -> completed per session",
     ev("a", "session_start", { return_session: "no" }), ev("a", "match_started", { teams: 2, mode: "classic" }), ev("a", "match_completed", { teams: 2, trigger: "target" }),
     ev("b", "session_start", { return_session: "no" }), ev("b", "match_started", { teams: 3, mode: "timed" }),
     ev("c", "session_start", { return_session: "yes" }), ev("c", "match_completed", { teams: 2, trigger: "target" }), // resumed after reload: no start
-    { name: "session_start", params: { session_id: "d", tv: 3 } }
+    { name: "session_start", params: { session_id: "d", tv: 4 } }
   ]);
   assert.strictEqual(r.invalid_events, 1, "unknown taxonomy version rejected");
   assert.strictEqual(r.matches_started, 2);

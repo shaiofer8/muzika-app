@@ -26,7 +26,7 @@ function build(events) {
   var invalid = 0;
   (Array.isArray(events) ? events : []).forEach(function (e) {
     if (!e || typeof e.name !== "string" || !e.params || typeof e.params.session_id !== "string") { invalid++; return; }
-    if (e.params.tv !== 1 && e.params.tv !== 2) { invalid++; return; } // v2 = v1 + match_started
+    if (e.params.tv !== 1 && e.params.tv !== 2 && e.params.tv !== 3) { invalid++; return; } // v2 = v1 + match_started; v3 = GA4-safe param names
     (by[e.params.session_id] = by[e.params.session_id] || []).push(e);
   });
   var ids = Object.keys(by);
