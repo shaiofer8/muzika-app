@@ -194,7 +194,8 @@ test("analytics: share_clicked keeps kind, winning score, card design and ms sin
   var E = loadAnalytics();
   assert.ok(E.A.track("share_clicked", { source: "score", kind: "challenge", score: 12, card_variant: "plum_v4", ms_since_finish: 4200, url: "https://x", seed: "5", title: "song" }));
   var p = E.sent.filter(function (e) { return e.name === "share_clicked"; })[0].params;
-  assert.strictEqual(p.source, "score");
+  assert.strictEqual(p.origin, "score"); // SPEC-ga4-param-names: GA4 gets origin, never source
+  assert.ok(!("source" in p));
   assert.strictEqual(p.kind, "challenge");
   assert.strictEqual(p.score, 12);
   assert.strictEqual(p.card_variant, "plum_v4");
@@ -210,7 +211,7 @@ test("analytics: link opened (has_app, medium incl. card), install and challenge
   assert.deepStrictEqual(JSON.parse(JSON.stringify(S("challenge_link_opened", { same_setup: "no", has_app: "yes", medium: "x" }))), { same_setup: "no" });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(S("install_attributed", { medium: "card", has_challenge: true }))), { medium: "card", has_challenge: true });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(S("challenge_match_completed", { role: "recipient", medium: "card", score: 9 }))), { role: "recipient", medium: "card", score: 9 });
-  assert.strictEqual(loadAnalytics().A.taxonomyVersion, 2, "additive params: taxonomy stays v2");
+  assert.strictEqual(loadAnalytics().A.taxonomyVersion, 3, "v3: source/medium renamed on the wire (SPEC-ga4-param-names)");
   // the MZ-102 rule holds: no share event claims completion or delivery
   assert.strictEqual(loadAnalytics().A.eventNames().filter(function (n) { return /^share_.*(completed|delivered|sent)/.test(n); }).length, 0);
 });
