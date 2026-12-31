@@ -553,6 +553,30 @@
     if (!window.I18N[code]) return;
     Object.keys(GROWTH_TEXT[code]).forEach(function (k) { window.I18N[code][k] = GROWTH_TEXT[code][k]; });
   });
+  // SPEC-midgame-share-card: the strip that offers the result card during a match, and the card/message wording while
+  // the match is still on ("leads", "level", "in the middle of a game"). No statistic in any language. Languages other
+  // than he/en need a native reviewer before a store campaign.
+  var MIDGAME_TEXT = {
+    he: { midShareBtn: "שתפו את המצב עד עכשיו", midShareClose: "לא עכשיו", cardLeading: "{winner} מובילה עם {score} נקודות", cardLevel: "שוויון ב־{score} נקודות", shareScoreMid: "אנחנו באמצע משחק ב{appName}, והקבוצה המובילה עם {score} נקודות. תורכם:" },
+    en: { midShareBtn: "Share the score so far", midShareClose: "Not now", cardLeading: "{winner} leads with {score} points", cardLevel: "Level at {score} points", shareScoreMid: "We're in the middle of a {appName} game and the leading team has {score} points. Your turn:" },
+    es: { midShareBtn: "Compartir el marcador", midShareClose: "Ahora no", cardLeading: "{winner} va ganando con {score} puntos", cardLevel: "Empatados a {score} puntos", shareScoreMid: "Estamos en plena partida de {appName} y el equipo que va ganando tiene {score} puntos. Les toca:" },
+    ar: { midShareBtn: "شارك النتيجة حتى الآن", midShareClose: "ليس الآن", cardLeading: "المتصدر: {winner} بـ{score} نقطة", cardLevel: "تعادل حتى الآن عند {score} نقطة", shareScoreMid: "نحن في منتصف لعبة {appName}، والفريق المتصدر لديه {score} نقطة. دوركم:" },
+    ru: { midShareBtn: "Поделиться счётом", midShareClose: "Не сейчас", cardLeading: "Лидирует: {winner} · счёт {score}", cardLevel: "Пока ничья · счёт {score}", shareScoreMid: "Мы в разгаре игры в {appName}, у команды-лидера счёт {score}. Ваша очередь:" },
+    fr: { midShareBtn: "Partager le score", midShareClose: "Pas maintenant", cardLeading: "{winner} mène avec {score} points", cardLevel: "Égalité pour l'instant à {score} points", shareScoreMid: "On est en pleine partie de {appName} et l'équipe en tête a {score} points. À vous :" },
+    pt: { midShareBtn: "Compartilhar o placar", midShareClose: "Agora não", cardLeading: "{winner} lidera com {score} pontos", cardLevel: "Empate por enquanto com {score} pontos", shareScoreMid: "Estamos no meio de uma partida de {appName} e o time na frente tem {score} pontos. Agora é a vez de vocês:" },
+    de: { midShareBtn: "Zwischenstand teilen", midShareClose: "Nicht jetzt", cardLeading: "{winner} führt mit {score} Punkten", cardLevel: "Gleichstand mit {score} Punkten", shareScoreMid: "Wir sind mitten in einer Runde {appName}, das führende Team hat {score} Punkte. Ihr seid dran:" },
+    it: { midShareBtn: "Condividi il punteggio", midShareClose: "Non ora", cardLeading: "{winner} è in testa con {score} punti", cardLevel: "Per ora pareggio a {score} punti", shareScoreMid: "Siamo nel mezzo di una partita a {appName} e la squadra in testa ha {score} punti. Tocca a voi:" },
+    tr: { midShareBtn: "Ara skoru paylaş", midShareClose: "Şimdi değil", cardLeading: "{winner} {score} puanla önde", cardLevel: "Şimdilik {score} puanla berabere", shareScoreMid: "{appName} oyununun ortasındayız, öndeki takımın {score} puanı var. Sıra sizde:" },
+    zh: { midShareBtn: "分享当前比分", midShareClose: "以后再说", cardLeading: "{winner} 以 {score} 分领先", cardLevel: "目前 {score} 分平局", shareScoreMid: "我们正在玩{appName}，领先的队伍有 {score} 分。轮到你们了：" },
+    hi: { midShareBtn: "अब तक का स्कोर साझा करें", midShareClose: "अभी नहीं", cardLeading: "आगे: {winner} · {score} अंक", cardLevel: "अभी {score} अंकों पर बराबरी", shareScoreMid: "हम {appName} का खेल खेल रहे हैं और आगे चल रही टीम के {score} अंक हैं। अब आपकी बारी:" },
+    ja: { midShareBtn: "途中経過をシェア", midShareClose: "今はしない", cardLeading: "{winner} が {score} 点でリード", cardLevel: "現在 {score} 点で同点", shareScoreMid: "{appName}で対戦中です。リードしているチームは {score} 点。次はあなたの番：" },
+    ko: { midShareBtn: "현재 점수 공유", midShareClose: "나중에", cardLeading: "{winner} 팀이 {score}점으로 앞서는 중", cardLevel: "현재 {score}점 동점", shareScoreMid: "{appName} 게임 중이에요. 앞서는 팀은 {score}점이에요. 이제 여러분 차례:" },
+    vi: { midShareBtn: "Chia sẻ tỉ số hiện tại", midShareClose: "Để sau", cardLeading: "{winner} đang dẫn với {score} điểm", cardLevel: "Tạm hòa với {score} điểm", shareScoreMid: "Chúng tôi đang chơi {appName}, đội dẫn đầu có {score} điểm. Đến lượt bạn:" }
+  };
+  Object.keys(MIDGAME_TEXT).forEach(function (code) {
+    if (!window.I18N[code]) return;
+    Object.keys(MIDGAME_TEXT[code]).forEach(function (k) { window.I18N[code][k] = MIDGAME_TEXT[code][k]; });
+  });
   // SPEC-viral-loop-phase2 v1.1: desktop landing view (CAP-2) and the late challenge offer after an install (CAP-1).
   // No statistic in any language. Languages other than he/en need a native reviewer before a store campaign.
   var PHASE2_TEXT = {

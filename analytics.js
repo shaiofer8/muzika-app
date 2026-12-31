@@ -45,7 +45,7 @@
     // sheet promise resolved, and "fallback_opened" only means the user deliberately opened WhatsApp.
     // SPEC-viral-loop-phase1 CAP-2 (spec v4.0 appendix B, share_clicked: score, cardVariant): on a result-card share
     // also the kind of card, the winning score, the card design and the ms from the result to the tap.
-    share_clicked: { source: ["invite", "score", "challenge"], kind: ["challenge", "daily", "plain"], score: "n", card_variant: ["plum_v4"], ms_since_finish: "n" },
+    share_clicked: { source: ["invite", "score", "challenge"], kind: ["challenge", "daily", "plain"], score: "n", card_variant: ["plum_v4"], ms_since_finish: "n", moment: ["finale", "midgame", "popup"] },
     share_native_resolved: { source: ["invite", "score", "challenge"] },
     share_cancelled: { source: ["invite", "score", "challenge"] },
     share_native_failed: { source: ["invite", "score", "challenge"] },
@@ -102,7 +102,10 @@
     landing_shown: {},
     landing_action: { action: ["store", "here"] },
     ad_interstitial_shown: { placement: ["between_rounds"] },
-    ad_rewarded_shown: { placement: ["hint", "skip", "streak_shield"], completed: "b" }
+    ad_rewarded_shown: { placement: ["hint", "skip", "streak_shield"], completed: "b" },
+    // SPEC-midgame-share-card CAP-4: the strip that offers the result card during a match (the song number only).
+    share_offer_shown: { moment: ["midgame"], round_index: "n" },
+    share_offer_dismissed: { moment: ["midgame"] }
   };
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };

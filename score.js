@@ -136,6 +136,7 @@
     hooks.change();
     if (delta > 0) track("team_point", { source: source || "popup", teams: state.teamCount });
     if (completed) { track("match_completed", { teams: state.teamCount, trigger: "target" }); onMatchComplete(); }
+    else if (delta > 0 && typeof maybeOfferMidShare === "function") maybeOfferMidShare();
     return true;
   }
 
@@ -497,7 +498,8 @@
     var link = activeLink || (core ? core.WEB_URL : "");
     // SPEC-viral-loop-phase1 CAP-1: the picture prints the short form of the same challenge link.
     var shortLink = activeLink && ch.shortFromLink ? ch.shortFromLink(activeLink) : null;
-    return C.model({ t: t, lang: uiLang(), groups: groups, showNames: cardNamesOn(), songs: songsPlayed(), link: link, shortLink: shortLink, kind: kind });
+    // SPEC-midgame-share-card CAP-3: until the match ends the card says who leads, not who won.
+    return C.model({ t: t, lang: uiLang(), groups: groups, showNames: cardNamesOn(), songs: songsPlayed(), link: link, shortLink: shortLink, kind: kind, midgame: !state.matchDone });
   }
   function mediumOf(m) { return m.kind === "daily" ? "daily" : "score"; }
   function qrLink(m) { var core = window.MuzikaShareCore; return core && core.tagLink ? core.tagLink(m.link, "qr") : m.link; }
@@ -536,7 +538,9 @@
     if (field && field.focus) { try { field.focus(); field.select(); } catch (e) { /* ignore */ } }
   }
 
-  function shareScore() {
+  // opts.moment (SPEC-midgame-share-card CAP-4): "midgame" from the strip; otherwise "finale" once the match is over,
+  // "popup" for the score popup's share button before that.
+  function shareScore(opts) {
     if (scoreBusy) return; // repeated taps must not double count
     var core = window.MuzikaShareCore;
     if (!core || !window.MuzikaShareCard) return;
@@ -548,7 +552,8 @@
     var sentLink = core.tagLink ? core.tagLink(m.link, mediumOf(m)) : m.link;
     var message = m.link ? m.message.replace(m.link, sentLink) : m.message;
     // SPEC-viral-loop-phase1 CAP-2: what was shared and how fast after the game ended. Numbers and fixed tokens only.
-    var clickParams = { kind: m.kind, score: m.top, card_variant: CARD_VARIANT };
+    var moment = opts && opts.moment === "midgame" ? "midgame" : state.matchDone ? "finale" : "popup";
+    var clickParams = { kind: m.kind, score: m.top, card_variant: CARD_VARIANT, moment: moment };
     if (matchDoneAt !== null) { var ms = Date.now() - matchDoneAt; if (ms >= 0 && ms <= 3600000) clickParams.ms_since_finish = ms; }
     var bridge = core.hasBridge && core.hasBridge();
     var canNative = typeof navigator.share === "function";
@@ -693,6 +698,106 @@
       } else if (field) field.select();
     });
   })();
+
+  // ---- SPEC-midgame-share-card: one quiet offer of the result card during a match ----
+  // After a +1 from the fifth song on: a slim strip in the match row under the team bar (never over the player). Once per match; gone on
+  // close, after a share, when the song after the next one starts, at the finale or on a reset. Two closes in a row:
+  // 7 days off.
+  var MID_SHARE_ROUND = 5;
+  var MID_SHARE_KEY = "muzika-midshare-v1";
+  var MID_SHARE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+  var midShareOffered = false;   // this match (in memory: a reload of a saved match may offer it once more)
+  var midShareEl = null, midShareLabel = null, midShareCloseBtn = null;
+  function midSharePrefs() {
+    try {
+      var o = JSON.parse(window.localStorage.getItem(MID_SHARE_KEY) || "null");
+      if (o && typeof o === "object") return { closes: Math.max(0, Math.min(9, Number(o.closes) || 0)), until: Number(o.until) || 0 };
+    } catch (e) { /* storage off: treat as fresh */ }
+    return { closes: 0, until: 0 };
+  }
+  function saveMidSharePrefs(p) { try { window.localStorage.setItem(MID_SHARE_KEY, JSON.stringify(p)); } catch (e) { /* best effort */ } }
+  function hideMidShare() {
+    if (midShareEl) midShareEl.hidden = true;
+  }
+  function buildMidShare() {
+    if (midShareEl) return midShareEl;
+    // Inside the match strip, beside "undo" (CSS puts it first): the row already exists once a point is scored, so
+    // the strip does not push "next" down the screen.
+    var anchor = els.strip;
+    if (!anchor || typeof anchor.appendChild !== "function") return null;
+    var box = document.createElement("div");
+    box.className = "mid-share";
+    box.id = "midShare";
+    box.setAttribute("role", "group");
+    box.hidden = true;
+    var go = document.createElement("button");
+    go.type = "button";
+    go.className = "mid-share-btn";
+    var ico = document.createElement("span");
+    ico.className = "mz-ico mz-ico--share";
+    ico.setAttribute("aria-hidden", "true");
+    var label = document.createElement("span");
+    label.className = "mid-share-label";
+    go.appendChild(ico);
+    go.appendChild(label);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "mid-share-close";
+    close.textContent = "\u00d7";
+    go.addEventListener("click", function () {
+      hideMidShare();
+      saveMidSharePrefs({ closes: 0, until: 0 });
+      shareScore({ moment: "midgame" });
+    });
+    close.addEventListener("click", function () {
+      hideMidShare();
+      var p = midSharePrefs();
+      p.closes += 1;
+      if (p.closes >= 2) { p.until = Date.now() + MID_SHARE_SNOOZE_MS; p.closes = 0; }
+      saveMidSharePrefs(p);
+      track("share_offer_dismissed", { moment: "midgame" });
+    });
+    box.appendChild(go);
+    box.appendChild(close);
+    anchor.appendChild(box);
+    midShareEl = box;
+    midShareLabel = label;
+    midShareCloseBtn = close;
+    return box;
+  }
+  function labelMidShare() {
+    if (!midShareEl) return;
+    midShareEl.setAttribute("aria-label", t("midShareBtn"));
+    midShareLabel.textContent = t("midShareBtn");
+    midShareCloseBtn.setAttribute("aria-label", t("midShareClose"));
+    midShareCloseBtn.title = t("midShareClose");
+  }
+  function maybeOfferMidShare() {
+    if (midShareOffered || state.matchDone || maxScore() < 1) return;
+    if (!window.MuzikaShareCore || !window.MuzikaShareCard) return;
+    var round = songsPlayed();
+    if (!(round >= MID_SHARE_ROUND)) return;
+    if (finaleVisible()) return;
+    if (midSharePrefs().until > Date.now()) return;
+    var box = buildMidShare();
+    if (!box) return;
+    midShareOffered = true;
+    midShareSongs = 0;
+    labelMidShare();
+    box.hidden = false;
+    track("share_offer_shown", { moment: "midgame", round_index: round });
+  }
+  // The host usually taps +1 and then "next" right away, so the strip stays through the next song and goes when the
+  // song after it starts.
+  var midShareSongs = 0;
+  window.addEventListener("muzika:songselected", function (e) {
+    if (e && e.detail && e.detail.auto) return;
+    if (!midShareEl || midShareEl.hidden) return;
+    midShareSongs += 1;
+    if (midShareSongs >= 2) hideMidShare();
+  });
+  // A fresh 0-0 is a new match: it may offer the card once more.
+  window.addEventListener("muzika:matchrestart", function () { midShareOffered = false; hideMidShare(); });
 
   function showSetupStep() {
     hideFinale();
@@ -1089,7 +1194,7 @@
   function liveChange(idx, delta, source) {
     if (delta < 0) return false;
     var r = live.adapter.host({ action: "award", team: idx });
-    if (r.accepted) { track("team_point", { source: source || "popup", teams: state.teamCount }); handleLive(r); return true; }
+    if (r.accepted) { track("team_point", { source: source || "popup", teams: state.teamCount }); handleLive(r); if (typeof maybeOfferMidShare === "function") maybeOfferMidShare(); return true; }
     if (r.reason === "not_adjudicable") say(t("modeWaitPlay"));
     else if (r.reason === "already_awarded") say(t("modeOnePoint"));
     return false;
@@ -1267,6 +1372,7 @@
     }
     // SPEC-viral-loop-phase2 v1.1 CAP-4: a finished game counts toward the interstitial cap (Android app only).
     try { if (window.MuzikaAdsFlow) window.MuzikaAdsFlow.gameFinished(); } catch (e) { /* ads never block the game */ }
+    if (typeof hideMidShare === "function") hideMidShare();
     showFinale();
     renderHistory();
   }
@@ -1419,6 +1525,7 @@
       saveState();
       buildTargetOptions();
       renderBar();
+      if (typeof labelMidShare === "function") labelMidShare();
       if (!els.setup.hidden) buildModeOptions();
       if (!els.overlay.hidden) {
         if (state.configured) renderScoreboard(); else renderStepper();
