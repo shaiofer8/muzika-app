@@ -23,7 +23,8 @@
     return cps.length > 24 ? cps.slice(0, 24).join("") + "…" : s;
   }
 
-  // opts: { t(key), lang, groups:[{name, score, custom}], showNames, songs, link, shortLink, kind: "challenge"|"daily"|"plain" }
+  // opts: { t(key), lang, groups:[{name, score, custom}], showNames, songs, link, shortLink, kind: "challenge"|"daily"|"plain",
+  //        midgame: true while the match is still being played (SPEC-midgame-share-card) }
   // shortLink (SPEC-viral-loop-phase1 CAP-1): the short challenge link that is printed in the picture, so a friend who
   // only has the image still reaches the same songs. Without it the picture shows the site's address.
   function model(opts) {
@@ -38,10 +39,12 @@
     var sorted = rows.slice().sort(function (a, b) { return b.score - a.score || a.index - b.index; });
     var top = sorted.length ? sorted[0].score : 0;
     var winners = sorted.filter(function (r) { return r.score === top; });
+    // SPEC-midgame-share-card CAP-3: before the match ends nobody has won yet, so the card says who leads.
+    var midgame = opts.midgame === true;
     var headline;
     if (rows.length <= 1) headline = fmt(t("cardSolo"), { score: top });
-    else if (winners.length > 1) headline = fmt(t("cardTie"), { score: top });
-    else headline = fmt(t("cardWon"), { winner: winners[0].label, score: top });
+    else if (winners.length > 1) headline = fmt(t(midgame ? "cardLevel" : "cardTie"), { score: top });
+    else headline = fmt(t(midgame ? "cardLeading" : "cardWon"), { winner: winners[0].label, score: top });
     var songs = Math.max(0, Math.floor(Number(opts.songs) || 0));
     var kind = opts.kind === "challenge" || opts.kind === "daily" ? opts.kind : "plain";
     // The gold line: songs played, and on a challenge or the daily songs the score to beat (the mockup's hook,
@@ -53,12 +56,12 @@
     var appName = t("title");
     var lead = kind === "challenge" ? fmt(t("shareScoreChallenge"), { appName: appName, score: top })
       : kind === "daily" ? fmt(t("shareScoreDaily"), { appName: appName, score: top })
-      : fmt(t("shareScorePlain"), { appName: appName, score: top });
+      : fmt(t(midgame ? "shareScoreMid" : "shareScorePlain"), { appName: appName, score: top });
     lead = lead.replace(/([?\uff1f\u061f])\s*[.\u3002]/g, "$1"); // the game's name ends with "?": no "?." in the message
     var link = typeof opts.link === "string" ? opts.link : "";
     var shortLink = typeof opts.shortLink === "string" && /^https:\/\/[^\s]+$/.test(opts.shortLink) && link ? opts.shortLink : "";
     return {
-      lang: opts.lang || "he", dir: RTL[opts.lang] ? "rtl" : "ltr", kind: kind, appName: appName,
+      lang: opts.lang || "he", dir: RTL[opts.lang] ? "rtl" : "ltr", kind: kind, appName: appName, midgame: midgame,
       headline: headline, sub: sub,
       rows: sorted.slice(0, 4).map(function (r) { return { label: r.label, score: r.score, win: r.score === top && top > 0 }; }),
       caption: link ? t("qrCaption") : "",

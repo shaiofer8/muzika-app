@@ -525,6 +525,80 @@ test("39 touch targets >=44px where specified, readable font floor, logical (RTL
   const newCss = css.slice(css.indexOf("Share fallback panel"));
   assert.ok(!/(margin|padding)-(left|right)\s*:|(^|[;{\s])(left|right)\s*:/m.test(newCss.replace(/\.role-tip-close[^}]*}/, "")), "physical left/right in new CSS");
 });
+// ================================================================ SPEC-midgame-share-card
+function midEnv(opts) {
+  const e = boot(Object.assign({ noLang: true }, opts || {}));
+  e.initSongs(SONGS(20));
+  e.strip = () => e.els.matchStrip.children.find((c) => c.id === "midShare") || null;
+  return e;
+}
+test("43 mid-game share strip: none before song 5 or without points; once after a +1 from song 5, stays through one song", () => {
+  const e = midEnv(); const C = e.g.MuzikaMatchCore;
+  for (let i = 0; i < 3; i++) e.next();
+  C.changeScore(0, 1);
+  assert.ok(!e.strip() || e.strip().hidden, "not before the fifth song");
+  e.next(); e.next();
+  assert.ok(e.g.MuzikaApp.getRound() >= 5);
+  C.changeScore(1, 1);
+  assert.ok(e.strip() && e.strip().hidden === false, "offered after a +1 from song 5");
+  assert.strictEqual(e.count("share_offer_shown"), 1);
+  const ev = e.events().find((x) => x.name === "share_offer_shown"); assert.strictEqual(ev.params.moment, "midgame"); assert.ok(ev.params.round_index >= 5);
+  C.changeScore(0, 1); assert.strictEqual(e.count("share_offer_shown"), 1, "once per match");
+  e.next(); assert.strictEqual(e.strip().hidden, false, "stays through the next song");
+  e.next(); assert.strictEqual(e.strip().hidden, true, "gone when the song after it starts");
+  C.changeScore(0, 1); assert.strictEqual(e.strip().hidden, true, "not again in the same match");
+});
+test("44 mid-game share: tap shares with moment=midgame and the 'leads' wording; close twice snoozes for 7 days", async () => {
+  let payload = null;
+  const e = midEnv({ share: (p) => { payload = p; return Promise.resolve(); } }); const C = e.g.MuzikaMatchCore;
+  for (let i = 0; i < 5; i++) e.next();
+  C.changeScore(0, 1); C.changeScore(0, 1);
+  const strip = e.strip(); assert.ok(strip && !strip.hidden);
+  strip.children[0].click(); await e.flush();
+  assert.strictEqual(strip.hidden, true);
+  const click = e.events().find((x) => x.name === "share_clicked"); assert.strictEqual(click.params.moment, "midgame");
+  assert.ok(payload && payload.text.indexOf(e.g.I18N.en.shareScoreMid.split("{appName}")[0]) === 0, "message says the game is in progress");
+  const store = {};
+  const a = midEnv({ store }); for (let i = 0; i < 5; i++) a.next(); a.g.MuzikaMatchCore.changeScore(0, 1);
+  a.strip().children[1].click(); assert.strictEqual(a.count("share_offer_dismissed"), 1);
+  a.g.MuzikaMatchCore.requestReset(() => true); for (let i = 0; i < 5; i++) a.next(); a.g.MuzikaMatchCore.changeScore(0, 1);
+  assert.strictEqual(a.strip().hidden, false, "a new match may offer it again");
+  a.strip().children[1].click();
+  assert.ok(JSON.parse(store["muzika-midshare-v1"]).until > 0, "two closes in a row: snoozed");
+  const b = midEnv({ store }); for (let i = 0; i < 6; i++) b.next(); b.g.MuzikaMatchCore.changeScore(0, 1);
+  assert.ok(!b.strip() || b.strip().hidden, "snoozed on this device");
+});
+test("45 mid-game card wording: leads/level before the end, won/tie after; popup share before the end is moment=popup", async () => {
+  const S = e0 => e0.g.MuzikaShareCard;
+  const e = midEnv(); const M = S(e).model;
+  const t = (k) => e.g.I18N.en[k] || k;
+  assert.ok(/leads/.test(M({ t, lang: "en", groups: [{ score: 3 }, { score: 1 }], midgame: true }).headline));
+  assert.ok(/Level/.test(M({ t, lang: "en", groups: [{ score: 2 }, { score: 2 }], midgame: true }).headline));
+  assert.ok(/won/.test(M({ t, lang: "en", groups: [{ score: 3 }, { score: 1 }] }).headline));
+  const th = (k) => e.g.I18N.he[k] || k;
+  const he = M({ t: th, lang: "he", groups: [{ score: 3 }, { score: 1 }], midgame: true }); assert.strictEqual(he.dir, "rtl"); assert.ok(he.headline.indexOf("מובילה") !== -1);
+  Object.keys(e.g.I18N).forEach((l) => ["midShareBtn", "midShareClose", "cardLeading", "cardLevel", "shareScoreMid"].forEach((k) => assert.ok(typeof e.g.I18N[l][k] === "string" && e.g.I18N[l][k].length, l + "." + k)));
+  Object.keys(e.g.I18N).forEach((l) => { assert.ok(e.g.I18N[l].cardLeading.indexOf("{winner}") !== -1 && e.g.I18N[l].cardLeading.indexOf("{score}") !== -1, l); assert.ok(e.g.I18N[l].shareScoreMid.indexOf("{appName}") !== -1 && e.g.I18N[l].shareScoreMid.indexOf("{score}") !== -1, l); });
+  const p = midEnv({ share: () => Promise.resolve() }); p.g.MuzikaMatchCore.changeScore(0, 1);
+  await p.g.MuzikaScore.share(); await p.flush();
+  assert.strictEqual(p.events().find((x) => x.name === "share_clicked").params.moment, "popup");
+});
+test("46 mid-game share strip never moves undo: after undo with no status line, in the status's place with one", () => {
+  const e = midEnv(); const C = e.g.MuzikaMatchCore;
+  for (let i = 0; i < 5; i++) e.next();
+  C.changeScore(0, 1);
+  assert.strictEqual(e.strip().style.order, "1"); assert.strictEqual(e.strip().getAttribute("data-place"), "after-undo");
+  const a = midEnv(); const A = a.g.MuzikaMatchCore;
+  const status = { hidden: false, children: [] }; a.els.matchStatusText.parentNode = status; // the status line's own box
+  A.requestRematch(() => true); // "Match 2" in the status line
+  for (let i = 0; i < 5; i++) a.next();
+  A.changeScore(0, 1);
+  assert.ok(a.els.matchStatusText.textContent.length > 0);
+  assert.strictEqual(a.strip().style.order, "-1"); assert.strictEqual(a.strip().getAttribute("data-place"), "status");
+  assert.strictEqual(status.hidden, true, "the strip takes the status's place while it shows");
+  a.strip().children[1].click();
+  assert.strictEqual(status.hidden, false, "the status comes back when the strip goes");
+});
 test("40 no real network: gtag script is the only external script reference (existing, unchanged); no new provider/endpoint in code", () => {
   const code = ["app.js", "musicProvider.js", "analytics.js", "score.js", "share.js", "challenge.js", "lang.js"].map(read).join("\n");
   const urls = (code.match(/https?:\/\/[^"' )`]+/g) || []).map((u) => u.replace(/[?#].*$/, ""));
