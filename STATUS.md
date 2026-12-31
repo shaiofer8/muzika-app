@@ -3,14 +3,17 @@
 Single coordination file. Update before starting, on handoff, on stop, and at completion.
 
 ## Last updated
-2026-12-29 (viral loop phase 2 build, spec v1.1)
+2026-12-31 (GA4-safe parameter names; mid-game share card)
 
 ## Active tasks
-- Viral loop phase 2 build (branch `feat/viral-loop-phase2`, spec `_bmad-output/specs/spec-viral-loop-phase2` v1.1 with the five PR #48 review fixes): deferred link wait 2 s, 30-day challenge expiry and a late challenge offered to the page instead of dropped (Android); desktop-only landing view (QR, Play button with referrer, "play here"); remote config `remote-config.json` with kill switches (`ads.js`); interstitial after the result screen on "play again", at most one per 3 finished games, never after the first, 120 s apart, 3 per session (Android v16 only, native channel `MuzikaAdsNative`, consent checked); rewarded API and native support with no button and `rewarded_enabled=false` (no hints in the product, "different song" is free: owner picks a placement or drops it). Ad unit ids are empty until the owner creates them in AdMob, so no new ad loads yet. SW `muzika-app-v61`, versionCode 16 (not built). Open PR, waits for the owner.
+- Viral loop phase 2 build (branch `feat/viral-loop-phase2`, spec `_bmad-output/specs/spec-viral-loop-phase2` v1.1 with the five PR #48 review fixes): deferred link wait 2 s, 30-day challenge expiry and a late challenge offered to the page instead of dropped (Android); desktop-only landing view (QR, Play button with referrer, "play here"); remote config `remote-config.json` with kill switches (`ads.js`); interstitial after the result screen on "play again", at most one per 3 finished games, never after the first, 120 s apart, 3 per session (Android v16 only, native channel `MuzikaAdsNative`, consent checked); rewarded API and native support with no button and `rewarded_enabled=false` (no hints in the product, "different song" is free: owner picks a placement or drops it). Ad unit ids are empty until the owner creates them in AdMob, so no new ad loads yet. SW `muzika-app-v61`, versionCode 16 (not built). Merged into `main` (PR #49), live SW `muzika-app-v61`; the cloud workflow built a signed v16 bundle, not uploaded to Play.
+- GA4-safe parameter names (branch `fix/ga4-param-names`, spec `_bmad-output/specs/spec-ga4-param-names`): `source` goes to GA4 as `origin` and `medium` as `link_medium`, taxonomy v3, SW `muzika-app-v62`. Open PR, waits for the owner.
+- Mid-game share card (branch `feat/midgame-share-card`, spec `_bmad-output/specs/spec-midgame-share-card`). Open PR, waits for the owner; merge after `fix/ga4-param-names` (service worker version).
 - Open owner decisions from phase 1: a same-round link for plain (non-challenge) games (needs every game to be reproducible, which turns off the recent-songs memory in that game); story and landing card sizes; whether events may carry a challenge id (today: never, by the analytics privacy rule).
 - Uninstall baseline (Play, 7-13 Dec 2026): 30 installs, 20 uninstalls, 60 active devices.
 
 ## Done recently (on `main`)
+- 2026-12-29: viral loop phase 2 build (PR #49, SW v61, live; signed v16 bundle built in the cloud, not uploaded).
 - 2026-12-29: viral loop phase 2 spec v1.0 (PR #48, docs only); redesign v1.0 (PR #46, SW v60, live) and its spec v1.1 (PR #47).
 - 2026-12-29: viral loop phase 1 (PR #45, SW v59, live): short `/?c=` deep link printed in the card, share measurement params; Android `LinkGate` change ships with the next build.
 - 2026-12-28: viral loop spec v4.0 (PR #44) and redesign spec v1.0 (PR #43), docs only.
@@ -22,8 +25,10 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 ## Branches
 | Branch | Purpose | State |
 |---|---|---|
-| `main` | Live site (muzika.sofrimyamim.com) and song agent pushes | Live, SW `muzika-app-v60` |
-| `feat/viral-loop-phase2` | Viral loop phase 2 build (spec v1.1): deferred link, desktop landing, remote config, interstitial, rewarded API | Open PR, awaiting owner approval |
+| `main` | Live site (muzika.sofrimyamim.com) and song agent pushes | Live, SW `muzika-app-v61` |
+| `fix/ga4-param-names` | GA4-safe event parameter names (taxonomy v3) | Open PR, awaiting owner approval |
+| `feat/midgame-share-card` | Result card offered during a match, not only at the end | Open PR, awaiting owner approval |
+| `feat/viral-loop-phase2` | Viral loop phase 2 build (spec v1.1): deferred link, desktop landing, remote config, interstitial, rewarded API | Merged into `main` (PR #49), live SW v61 |
 | `docs/viral-loop-phase2` | Viral loop phase 2 spec v1.0 | Merged into `main` (PR #48) |
 | `design/redesign-v1` | Redesign v1.0: playback screen, masthead, gold only for deep links | Merged into `main` (PR #46), live SW v60 |
 | `feat/viral-loop-phase1-card-link` | Viral loop phase 1: short deep link in the card, share params | Merged into `main` (PR #45) |
@@ -61,7 +66,7 @@ Single coordination file. Update before starting, on handoff, on stop, and at co
 - OAuth client: `C:/Users/shaio/.muzika-oauth.json` (outside repo); its refresh token is currently invalid.
 
 ## Next step
-- Owner: approve or reject the redesign v1.0 PR; check the v15 review result in Play Console.
+- Owner: approve or reject the GA4 parameter names PR and the mid-game share card PR; upload v16 when ready.
 
 ## Codex pause (2026-10-20)
 - Task: final step for Muzika Party (com.muzikaparty.app): verify declarations, then send version 9 for review. Shai authorized this step.

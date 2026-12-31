@@ -429,7 +429,7 @@ test("29 score share: names/scores only in the message body, never in the link; 
   const link = /https:\/\/muzika\.sofrimyamim\.com\/\?[^\s]+/.exec(payload.text)[0]; const u = new URL(link);
   assert.ok(/^[1-9]\d{0,9}$/.test(u.searchParams.get("seed"))); assert.strictEqual(u.searchParams.get("v"), "1"); assert.ok(!/Secret|Team/.test(link));
   assert.strictEqual(J(e.names().filter((n) => /^share_/.test(n))), J(["share_clicked", "share_native_resolved"]));
-  assert.strictEqual(e.events().find((x) => x.name === "share_clicked").params.source, "score");
+  assert.strictEqual(e.events().find((x) => x.name === "share_clicked").params.origin, "score"); // SPEC-ga4-param-names: sent as origin
 });
 
 // ================================================================ 5. challenge link
@@ -456,7 +456,7 @@ test("32 analytics privacy: nothing but allowlisted keys/values leaves — no so
   const wire = e.sentJSON();
   ["SongQ", "ArtistQ", "idQ", "Private", "Crew", "http", "seed", "muzika.sofrimyamim", "youtube"].forEach((s) => assert.ok(wire.indexOf(s) === -1, "leaked " + s));
   const A = e.g.MuzikaAnalytics; const names = A.eventNames();
-  e.events().forEach((ev) => { assert.ok(names.indexOf(ev.name) !== -1, "non-allowlisted event " + ev.name); assert.strictEqual(ev.params.tv, 2); });
+  e.events().forEach((ev) => { assert.ok(names.indexOf(ev.name) !== -1, "non-allowlisted event " + ev.name); assert.strictEqual(ev.params.tv, 3); });
   assert.strictEqual(JSON.stringify(A.sanitize("share_clicked", { source: "https://x.y" })), "{}");
   assert.strictEqual(A.sanitize("evil_event", { a: 1 }), null);
   assert.strictEqual(JSON.stringify(A.sanitize("team_point", { source: "My Team Name", teams: 3 })), JSON.stringify({ teams: 3 }));

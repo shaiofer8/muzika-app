@@ -22,7 +22,9 @@
     document.head.appendChild(gtagScript);
   }
 
-  var TAXONOMY_VERSION = 2; // v2 (SPEC-funnel-attribution): + match_started. SPEC-sw-health-telemetry events are additive (no rename), so v2 stays
+  // v2 (SPEC-funnel-attribution): + match_started. SPEC-sw-health-telemetry events are additive (no rename).
+  // v3 (SPEC-ga4-param-names): "source" goes out as "origin" and "medium" as "link_medium" (see WIRE_NAME).
+  var TAXONOMY_VERSION = 3;
   var SESSION_TIMEOUT_MS = 30 * 60 * 1000; // hidden longer than this => next visible starts a NEW session
   var DEDUPE_MS = 800;                       // duplicate-click guard per (event, source/method)
   var FUNNEL_KEY = "muzika-funnel-v1";
@@ -107,6 +109,20 @@
     share_offer_shown: { moment: ["midgame"], round_index: "n" },
     share_offer_dismissed: { moment: ["midgame"] }
   };
+  // SPEC-ga4-param-names: GA4 reads an event parameter called source, medium, campaign, term or content as the
+  // visit's traffic source (it is how manual campaign tags work), so team_point { source: "bar" } showed up in GA4 as a
+  // "bar" visit and hid the real utm_source=share. Call sites and sanitize() keep the short names; only the copy that
+  // goes to GA4 is renamed. No allowlisted name may be one of GA4_RESERVED (a test checks every event).
+  var WIRE_NAME = { source: "origin", medium: "link_medium" };
+  var GA4_RESERVED = ["source", "medium", "campaign", "campaign_id", "campaign_source", "campaign_medium", "campaign_name",
+    "campaign_term", "campaign_content", "term", "content", "gclid", "dclid", "gbraid", "wbraid", "srsltid",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "page_location", "page_referrer"];
+  function toWire(clean) {
+    var out = {};
+    Object.keys(clean).forEach(function (k) { out[has(WIRE_NAME, k) ? WIRE_NAME[k] : k] = clean[k]; });
+    return out;
+  }
+
   // click-type events collapsed when repeated within DEDUPE_MS
   var DEDUPED = { share_clicked: 1, onboarding_play: 1 };
 
@@ -181,6 +197,7 @@
   function send(name, params) {
     var clean = sanitize(name, params);
     if (clean === null) return false; // invalid event: dropped, never sent
+    clean = toWire(clean);
     clean.session_id = sessionId;
     clean.tv = TAXONOMY_VERSION;
     marketContext(clean);
@@ -204,6 +221,7 @@
       if (typeof window.gtag !== "function") { resolve(false); return; }
       var clean = sanitize(name, params);
       if (clean === null) { resolve(false); return; }
+      clean = toWire(clean);
       clean.session_id = sessionId;
       clean.tv = TAXONOMY_VERSION;
       marketContext(clean);
@@ -401,6 +419,9 @@
     eventNames: function () { return Object.keys(EVENTS); },
     reportHealth: reportHealth,
     handoff: handoff,
-    sanitize: sanitize
+    sanitize: sanitize,
+    toWire: toWire,
+    reservedParams: function () { return GA4_RESERVED.slice(); },
+    paramNames: function () { var o = {}; Object.keys(EVENTS).forEach(function (n) { o[n] = Object.keys(EVENTS[n]); }); return o; }
   };
 })();
